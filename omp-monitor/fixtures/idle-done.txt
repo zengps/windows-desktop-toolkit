@@ -1,0 +1,7 @@
+ TODO
+  └─ 校验本地示例
+
+ All 27 checks pass.
+╭──     Opus 5 (Sub2API) · max  E:\Sample\demo ──9%─────────1M─ 测试任务 ──╮
+╰─                                      ─╯
+[[SCREENMETA]] bufW=112 bufH=32 cursor=3,26 win=0,0,111,31

@@ -1,0 +1,6 @@
+id=usbnet_eth
+name=USB Ethernet from PC
+version=2.1
+versionCode=3
+author=omp
+description=USB internet from the PC alongside File transfer and USB debugging. Adds one CDC-NCM network member to Android's File transfer mode, never changes the USB mode, and leaves other modes alone. Disable removes only the network member.

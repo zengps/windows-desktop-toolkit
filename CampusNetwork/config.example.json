@@ -1,0 +1,15 @@
+{
+  "host": "192.0.2.1",
+  "username": "",
+  "ac_id": "1",
+  "ac_id_candidates": [
+    "1"
+  ],
+  "wifi_profile": "Campus-WiFi",
+  "wifi_ssid": "Campus-WiFi",
+  "wifi_interface": "WLAN",
+  "wifi_autoconnect": false,
+  "wifi_profile_auto": false,
+  "wifi_switch_on_startup": false,
+  "wifi_dhcp_renew": false
+}

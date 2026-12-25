@@ -1,0 +1,18 @@
+{
+  "message": "continue",
+  "dryRun": true,
+  "networkCheckEnabled": true,
+  "networkProbeTargets": [
+    {
+      "name": "local",
+      "url": "http://127.0.0.1:18995/health",
+      "localService": true
+    }
+  ],
+  "maxConsecutive": 3,
+  "maxSendsPerWindow": 12,
+  "judgeApis": [],
+  "screenJudgeEnabled": false,
+  "blindJudgeEnabled": false,
+  "pendingUserEnabled": false
+}

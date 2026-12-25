@@ -1,0 +1,2 @@
+
+[[SCREENMETA]] bufW=120 bufH=9001 cursor=0,0 win=0,0,119,29

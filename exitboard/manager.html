@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>出口台面 - 池子管理</title>
+<style>
+:root{color-scheme:dark;--bg:#10151d;--panel:#19212d;--card:#202b39;--line:#344357;--muted:#9cacc0;--text:#e0e8f3;--blue:#75b5ff;--good:#7ed4ac;--warn:#efc475;--bad:#ff979b;--now:#c9a7ff;--nowback:#3a2a58}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:13px/1.5 "Segoe UI","Microsoft YaHei",sans-serif;min-width:1000px}button,input,select{font:inherit}button,input,select{border:1px solid var(--line);border-radius:5px;background:#111b28;color:var(--text)}button{padding:6px 11px;cursor:pointer;white-space:nowrap}button:hover:not(:disabled){background:#2a3b50;border-color:var(--blue)}button:disabled{opacity:.4;cursor:not-allowed}button.primary{background:#23568e;border-color:#4685c6}button.danger{border-color:#b0676b;color:#ffc2c4}button.small{padding:2px 7px;font-size:11px}input,select{padding:6px 8px;min-width:0}input[type=checkbox]{accent-color:var(--blue);width:15px;height:15px;margin:0;flex:none}button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--blue);outline-offset:2px}h1,h2,h3,p{margin:0}h1{font-size:19px;letter-spacing:1px}h2{font-size:14px}h3{font-size:13px}.muted{color:var(--muted)}.good{color:var(--good)}.warn{color:var(--warn)}.bad{color:var(--bad)}.mono{font-family:Consolas,monospace}.row{display:flex;align-items:center;gap:9px}.spread{justify-content:space-between}.wrap{flex-wrap:wrap}.grow{flex:1;min-width:0}[hidden]{display:none!important}
+header{height:65px;border-bottom:1px solid var(--line);padding:0 22px;display:flex;align-items:center;gap:24px;background:#161e29}header .stamp{font-size:12px}nav{display:flex;gap:4px}nav button{border-color:transparent;background:transparent;padding:8px 18px}nav button.active{color:var(--blue);background:#233247;border-color:#405774}main{max-width:1920px;padding:15px 22px 12px;margin:auto}.summary{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:10px}.metric{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:9px 14px;display:flex;align-items:baseline;gap:13px}.metric strong{font:24px/1.25 Consolas,monospace}.metric span{color:var(--muted)}.notice{border:1px solid #765f3e;background:#2b251d;border-radius:5px;padding:8px 12px;margin:8px 0;color:var(--warn)}.notice.bad{border-color:#79464b;background:#2c2028;color:var(--bad)}.notice ul{margin:3px 0;padding-left:20px}.workspace{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(330px,1fr);gap:12px;margin-top:12px;align-items:start}.panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;overflow:hidden}.panel-head{padding:10px 12px;border-bottom:1px solid var(--line)}.pool-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:10px;max-height:calc(100vh - 355px);min-height:430px;overflow:auto;align-content:start}.pool{border:1px solid var(--line);border-radius:6px;background:#141d29;overflow:hidden}.pool-head{padding:8px 10px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:6px}.pool-name{font:600 13px Consolas,monospace}.pool-account{font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:42%}.slots{padding:5px;display:grid;gap:5px}.slot{display:flex;align-items:stretch;gap:6px;padding:6px;background:var(--card);border:1px solid transparent;border-radius:4px;min-height:89px}.slot.empty{border:1px dashed #3c4b61;background:transparent;align-items:center;color:var(--muted)}.slot.drop-over{border-color:var(--blue);box-shadow:inset 0 2px 0 var(--blue);background:#273d56}.slot.invalid{border-color:#8a5156}.slot.in-use{border-color:var(--now);background:var(--nowback)}.slot[draggable=true],.node[draggable=true]{cursor:grab}.slot.dragging,.node.dragging{opacity:.35}.rank{font:13px Consolas,monospace;color:var(--muted);padding-top:2px;width:12px;flex:none}.slot-body{min-width:0;flex:1}.label{color:var(--blue);font-weight:600;overflow-wrap:anywhere}.node-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#bbc8da;font-size:12px}.facts{display:flex;flex-wrap:wrap;column-gap:10px;font:11px/1.7 Consolas,"Microsoft YaHei",monospace}.slot-actions{display:flex;flex-direction:column;gap:3px;justify-content:center}.slot-actions button{padding:1px 5px;font-size:10px}.filters{padding:10px 12px;border-bottom:1px solid var(--line);display:grid;gap:8px}.filter-inputs{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:7px}.filters label{display:flex;align-items:center;gap:5px;font-size:12px}.library{padding:8px;overflow:auto;max-height:calc(100vh - 469px);min-height:316px}.node{border:1px solid var(--line);border-radius:4px;background:var(--card);padding:8px;margin-bottom:7px;display:flex;gap:8px}.node.selected{border-color:var(--blue);background:#26384e}.node.unavailable{background:#21212a;opacity:.72}.node input{margin-top:4px}.badge{display:inline-block;border:1px solid currentColor;border-radius:3px;font-size:10px;padding:0 4px;line-height:1.5}.library-empty{padding:24px 8px;text-align:center;color:var(--muted)}.validation{margin-top:10px;background:#151e2b;border:1px solid var(--line);border-radius:5px;padding:7px 11px}.validation summary{cursor:pointer}.validation ul{margin:5px 0;padding-left:20px;max-height:130px;overflow:auto}.actions{position:sticky;bottom:0;z-index:5;background:#171f2d;border-top:1px solid #425470;box-shadow:0 -5px 15px #0004;padding:10px 22px;display:flex;align-items:center;justify-content:space-between;gap:12px}.actions .hint{font-size:11px;color:var(--muted)}.action-buttons{display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end}.divider{border-left:1px solid var(--line);margin:0 2px}.log-panel{margin-top:12px}.log-panel summary{padding:7px 12px;cursor:pointer;color:var(--muted)}#log{max-height:135px;overflow:auto;margin:0;padding:0 12px 8px;list-style:none;font-size:12px;overflow-wrap:anywhere}#log li{padding:2px 0;border-bottom:1px solid #2b3442}#toast{position:fixed;right:24px;top:76px;z-index:20;max-width:500px;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px 16px;border:1px solid #6384ae;background:#24354d;border-radius:6px;box-shadow:0 4px 25px #0008}#toast.bad{border-color:#a9646b;background:#3c242d}.overview-top{margin-bottom:12px}.table-wrap{overflow:auto}table{border-collapse:collapse;width:100%;font-size:12px}th{text-align:left;color:var(--muted);background:#202b3a;white-space:nowrap}th,td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}tr:last-child td{border-bottom:0}td .ip{white-space:nowrap}.consumer{display:block}.table-note{font-size:12px;padding:10px 12px;color:var(--muted)}.busy-indicator{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--warn);margin-right:6px}#busyText{color:var(--warn)}
+/* Responsive: narrow windows keep the same actions without shrinking the page. */
+nav button[aria-pressed=true]{color:var(--blue);background:#233247;border-color:#405774}
+.table-wrap:focus-visible{outline:2px solid var(--blue)}
+@media(max-width:1100px){body{min-width:0}.workspace{grid-template-columns:minmax(0,3fr) minmax(300px,2fr)}.pool-grid{grid-template-columns:1fr}.actions{flex-wrap:wrap}.action-buttons{justify-content:flex-start}}
+@media(max-width:760px){header{height:auto;padding:10px 12px;gap:7px 12px;flex-wrap:wrap}header h1{font-size:19px}nav button{padding:6px 10px}main{padding:12px}.summary{grid-template-columns:1fr 1fr;gap:6px}.metric{padding:8px 11px;gap:9px}.metric strong{font-size:20px}.workspace{grid-template-columns:minmax(0,1fr)}.pool-grid{max-height:50vh;min-height:0}.library{max-height:45vh;min-height:160px}.filter-inputs{grid-template-columns:1fr 1fr}.filter-inputs input{grid-column:1/-1}.actions{position:static;padding:10px 12px}.actions .hint{font-size:11px}.action-buttons{width:100%;justify-content:flex-start}.action-buttons .divider{display:none}.actions>div:first-child{width:100%}.overview-top{align-items:flex-start}.table-wrap{max-width:100%}.notice{padding:8px 10px}#toast{left:12px;right:12px;max-width:none}}
+@media(max-width:430px){header .stamp{flex-basis:100%;order:4}nav{width:100%;order:5}nav button{flex:1}.summary{grid-template-columns:1fr}.metric{width:100%}}
+</style>
+</head>
+<body>
+<header>
+<h1>出口台面</h1>
+<nav aria-label="视图"><button class="active" id="tabManage" aria-controls="manageView" aria-pressed="true">池子管理</button><button id="tabOverview" aria-controls="overviewView" aria-pressed="false">运行概览</button></nav>
+<div class="grow stamp muted" id="stamp">等待读取状态</div>
+<span id="busyText" role="status"></span><button id="refresh">刷新</button>
+</header>
+<main>
+<section id="manageView">
+<div class="summary">
+<div class="metric"><strong id="sourceCount">-</strong><span>当前机场</span></div>
+<div class="metric"><strong id="nodeCount">-</strong><span>当前端点</span></div>
+<div class="metric"><strong id="liveCount">-</strong><span>在用槽位</span></div>
+<div class="metric"><strong id="validCount">-</strong><span>草稿校验</span></div>
+</div>
+<div id="sourceNotice" class="notice" hidden><div class="row spread"><strong>机场与连接参数变动</strong><button id="sync" data-label="同步登记">同步登记</button></div><ul id="sourceChanges"></ul><p>同机场同名且唯一的新配置会自动替换草稿中的旧节点；不会自动应用。新配置按需补测，同名有歧义或节点真正消失时才需处理。</p></div>
+<div id="loadError" class="notice bad" hidden role="alert"></div>
+<div class="workspace">
+<section class="panel">
+<div class="panel-head row spread"><div><h2>十池编排 <span class="muted" id="draftCount">0</span></h2><p class="muted">拖入槽位即插入, 同池排序或跨池移动。跨池可共用节点, 草稿自动保存。</p></div><span id="dirtyBadge" class="badge muted">未读取</span></div>
+<div id="pools" class="pool-grid" aria-label="出口池草稿"></div>
+</section>
+<aside class="panel">
+<div class="panel-head row spread"><h2>节点库 <span class="muted" id="libraryCount"></span></h2><span class="muted" id="selectionCount">已选 0 / 200</span></div>
+<div class="filters">
+<div class="filter-inputs"><input id="search" type="search" placeholder="标签 / 节点 / 历史出口 IP" aria-label="搜索节点"><select id="airport" aria-label="筛选机场"><option value="">全部机场</option></select><select id="region" aria-label="筛选地区"><option value="">全部地区</option></select></div>
+<div class="row wrap"><label><input id="onlyAvailable" type="checkbox">仅可用</label><label><input id="onlyUnassigned" type="checkbox">仅未分配</label><button id="selectVisible" class="small">选择筛选结果</button><button id="clearSelected" class="small">清空选择</button></div>
+<p class="muted">连接测试=三次延迟; 完整质量=出口IP+四站可达性, 较慢。检测串行执行, 最多选择 200 个节点。</p>
+</div>
+<div id="library" class="library" aria-label="节点库"></div>
+</aside>
+</div>
+<details class="validation" id="validationPanel"><summary id="validationSummary">等待读取校验</summary><ul id="validationItems"></ul></details>
+</section>
+<section id="overviewView" hidden>
+<div class="row spread overview-top"><div><h2>运行概览</h2><p class="muted" id="overviewStamp">可见时每 15 秒自动重读</p></div><button id="probeAll" data-label="全部测 IP">全部测 IP</button></div>
+<div class="panel table-wrap" tabindex="0" role="region" aria-label="运行出口明细，可横向滚动"><table><thead><tr><th>端口</th><th>出口</th><th>当前节点</th><th>顺位</th><th>延迟</th><th>监听</th><th>消费者</th><th>当前出口</th><th>操作</th></tr></thead><tbody id="overviewRows"></tbody></table><p class="table-note">当前出口来自后端统一观测, 只显示机场 / 节点 / IP, 状态与范围作为提示保留, 过期或未测会单独写明。重测只触发该端口并刷新快照; 概览可见时每 15 秒自动重读。</p></div>
+<details id="magpieDirect" hidden><summary id="directCount"></summary><div id="directNames"></div></details>
+</section>
+<details class="panel log-panel" id="logPanel"><summary>操作记录 <span id="logCount">0</span></summary><ol id="log" aria-live="polite"></ol></details>
+</main>
+<footer class="actions" id="actionBar">
+<div><strong id="saveState">状态未读取</strong><div class="hint">草稿每次改动后自动保存。生成候选与应用仍需校验通过, 应用会改动 Clash Verge 出口并重载现有核心, 必须二次确认。</div></div>
+<div class="action-buttons"><button id="retrySave" hidden>重试保存</button><button id="reset" data-label="放弃草稿">放弃草稿</button><span class="divider"></span><button id="test" data-label="连接测试">连接测试</button><button id="quality" data-label="完整质量检测">完整质量检测</button><span class="divider"></span><button id="emit" data-label="生成候选">生成候选</button><button id="apply" class="danger" data-label="应用到 Clash Verge">应用到 Clash Verge</button></div>
+</footer>
+<div id="toast" role="status" hidden></div>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const model = {state:null,revision:null,draft:[],selected:new Set(),busy:false,busyId:'',view:'manage',overview:null,drag:null,logs:0};
+let overviewAuto=false;
+let draftUpdatesLogged='';
+// Members per exit, as the backend emits it. Never a literal here: the page
+// would then refuse the deeper pools the pool builder is happy to produce.
+function depth(){return Number(model.state?.depth)||4;}
+let toastTimer;
+// Same as board.py clean(): invisible characters (controls, format and bidi
+// marks, line separators) show as [U+XXXX]; everything else passes through.
+function clean(value){
+  return Array.from(String(value == null ? '' : value)).map(c => {
+    const ok=c==='\n'||c==='\t'||!/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(c);
+    return ok ? c : '[U+'+c.codePointAt(0).toString(16).toUpperCase().padStart(4,'0')+']';
+  }).join('');
+}
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=clean(text);return e;}
+function text(id,value){$(id).textContent=clean(value);}
+function rows(value){return Array.isArray(value)?value:[];}
+function node(label){return model.state?.nodes?.[label];}
+function copyDraft(value){return rows(value).map(pool=>rows(pool).slice());}
+function same(a,b){return JSON.stringify(a)===JSON.stringify(b);}
+function dirty(){return !!model.state&&!same(model.draft,model.state.draft);}
+function savedDiffers(){return !!model.state&&!same(model.state.draft,model.state.live);}
+function exitScope(){
+  const count=model.draft.length||rows(model.state?.groups).length;
+  const ports=rows(model.state?.groups).slice(0,count).map(g=>Number(g.port)).filter(Number.isInteger).sort((a,b)=>a-b);
+  const span=!ports.length?'':ports.length===1?String(ports[0]):(ports[ports.length-1]-ports[0]+1===ports.length?ports[0]+'–'+ports[ports.length-1]:ports.join('、'));
+  return count+' 个出口'+(span?'，端口 '+span:'');
+}
+function ms(value){return Number(value)>0?Math.round(Number(value))+' ms':value==null||value===''?'未测':'未通过';}
+function time(value){if(!value)return '未测';const d=new Date(typeof value==='number'?value*1000:value);return Number.isNaN(d.getTime())?clean(value):d.toLocaleString('zh-CN',{hour12:false});}
+function safeMessage(value){
+  const s=typeof value==='string'?value:(value?.message||value?.error||'操作返回了未识别的提示');
+  if(/Traceback|\n\s*at\s|File ".*", line|stacktrace/i.test(s))return '后端操作失败, 详细原因请查看本地服务日志。';
+  return clean(s).replace(/https?:\/\/[^\s]+/gi,'[链接已隐藏]').slice(0,800);
+}
+function notify(message,level='good',toast=true){
+  const messageText=safeMessage(message),item=el('li',level,new Date().toLocaleTimeString('zh-CN',{hour12:false})+'  '+messageText);
+  $('log').prepend(item);while($('log').children.length>100)$('log').lastChild.remove();
+  model.logs++;text('logCount',model.logs);
+  if(level==='bad')$('logPanel').open=true;
+  if(toast){clearTimeout(toastTimer);text('toast',messageText);$('toast').className=level==='bad'?'bad':'';$('toast').hidden=false;toastTimer=setTimeout(()=>$('toast').hidden=true,6500);}
+}
+function report(data){
+  for(const [key,level] of [['messages','good'],['warnings','warn'],['errors','bad']]){
+    for(const value of (Array.isArray(data?.[key])?data[key]:data?.[key]?[data[key]]:[]))notify(value,level,false);
+  }
+  if(data?.message)notify(data.message,'good',false);
+}
+async function request(path,body){
+  let response;
+  try{response=await fetch(path,{mode:'same-origin',redirect:'error',cache:'no-store',...(body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})});}
+  catch(_){throw new Error('无法连接本地管理服务, 请确认服务运行后刷新。');}
+  let data;
+  try{data=await response.json();}catch(_){throw new Error('服务未返回 JSON, HTTP '+response.status+'。请检查本地服务日志。');}
+  report(data);
+  if(!response.ok||data?.ok===false){
+    const message=data?.error||rows(data?.errors)[0]||data?.message||('请求失败, HTTP '+response.status);
+    if(path!=='/api/manage/state'&&/池子已被其他窗口(?:修改|改过)/.test(message))await loadManage(true);
+    throw new Error(safeMessage(message));
+  }
+  return data;
+}
+async function run(id,label,work){
+  if(model.busy)return;
+  model.busy=true;model.busyId=id;text('busyText',label+'中...');updateControls();
+  try{await work();}catch(e){notify(e.message||'操作失败','bad');}
+  finally{model.busy=false;model.busyId='';text('busyText','');updateControls();}
+}
+async function loadManage(replace=false){
+  try{
+    const state=await request('/api/manage/state');
+    if(!state||!state.nodes||!Array.isArray(state.draft)||!Array.isArray(state.live))throw new Error('管理状态格式不完整, 请检查服务版本。');
+    const keep=model.state&&!replace&&dirty();
+    model.state=state;if(!keep){model.draft=copyDraft(state.draft);model.revision=state.revision;}
+    for(const label of model.selected)if(!state.nodes[label]||state.nodes[label].present===false)model.selected.delete(label);
+    $('loadError').hidden=true;text('stamp','状态读取于 '+new Date().toLocaleTimeString('zh-CN',{hour12:false}));renderManage();
+  }catch(e){text('loadError',e.message);$('loadError').hidden=false;throw e;}
+}
+function validate(){
+  const errors=[],warnings=[];
+  if(!model.state)return {errors:['尚未读取管理状态'],warnings};
+  if(model.draft.length!==10)errors.push('必须恰好有 10 个出口。');
+  model.draft.forEach((pool,p)=>{
+    const labels=new Set();
+    if(pool.length>depth())errors.push('出口'+(p+1)+' 最多 '+depth()+' 个槽位, 当前 '+pool.length+' 个。');
+    if(!pool.length)errors.push('出口'+(p+1)+' 没有成员, 至少要留 1 个。');
+    pool.forEach(label=>{
+      if(labels.has(label))errors.push('标签重复: '+label);labels.add(label);
+      const n=node(label);
+      if(!n)errors.push('节点未登记: '+label);
+      else if(n.present===false||n.stale)errors.push(label+': '+(n.status_text||'旧配置已不在当前订阅中，请刷新状态。'));
+      if(!n?.egress)warnings.push(label+' 需完整质量检测, 尚无历史出口 IP。');
+    });
+  });
+  if(!dirty()){
+    const v=model.state.validation;
+    for(const e of rows(v?.errors))errors.push(safeMessage(e));
+    for(const w of rows(v?.warnings))warnings.push(safeMessage(w));
+    if(v?.ok!==true&&!rows(v?.errors).length)errors.push('后端草稿校验尚未通过。');
+  }
+  return {errors:[...new Set(errors)],warnings:[...new Set(warnings)]};
+}
+function updateControls(){
+  const ready=!!model.state,busy=model.busy,modified=dirty(),v=validate();
+  // draft_saved is the backend's own record of a stored draft; a draft equal to
+  // the live pool still counts as pending until the backend clears it.
+  const stored=ready&&(model.state.draft_saved===true||savedDiffers());
+  const blocked={reset:!ready||(!modified&&!stored),test:!ready||!model.selected.size,quality:!ready||!model.selected.size,emit:!ready||modified,apply:!ready||modified||v.errors.length>0,selectVisible:!ready,clearSelected:!model.selected.size,probeAll:!model.overview||!rows(model.overview.rows).some(r=>r.listening),sync:!ready||modified};
+  $('retrySave').hidden=!modified||model.busyId==='autosave';
+  document.querySelectorAll('button').forEach(b=>{
+    b.disabled=busy||!!blocked[b.id]||b.dataset.lock==='true';
+    if(b.dataset.label)b.textContent=b.dataset.label+(busy&&b.id===model.busyId?'中...':'');
+  });
+  document.querySelectorAll('input,select').forEach(e=>e.disabled=busy||e.dataset.lock==='true');
+  document.querySelectorAll('[data-can-drag]').forEach(e=>e.draggable=!busy&&e.dataset.canDrag==='true');
+  text('selectionCount','已选 '+model.selected.size+' / 200');
+  if(!ready)return;
+  // Modified now means the automatic save did not land, not that a human still
+  // owes a button press: say so, or the state reads as a normal pending edit.
+  text('dirtyBadge',modified?(model.busyId==='autosave'?'正在保存':'自动保存未完成'):stored?'已保存, 未应用':'与运行池一致');
+  $('dirtyBadge').className='badge '+(modified?'warn':stored?'good':'muted');
+  text('saveState',modified?'改动未落盘, 请重试或放弃草稿':stored?'草稿已保存, '+(v.errors.length?'候选生成会显示校验错误':'尚未应用'):'没有待应用的池变更');
+  $('emit').title=$('apply').title=modified?'草稿尚未成功落盘':v.errors.length?'生成候选会显示校验错误, 应用前须全部通过':'';
+}
+// Airport names come from subscriptions, so they stay display-only strings.
+function sourceName(source){return typeof source==='string'?source:(source?.name||source?.key||source?.prefix||source?.uid||'未命名机场');}
+function sourceLine(source){const n=Number(source?.node_count);return sourceName(source)+(n>0?' ('+n+' 个端点)':'');}
+function renderSources(){
+  const state=model.state,sources=rows(state.sources),nodes=Object.values(state.nodes),notices=[];
+  notices.push(...rows(state.draft_updates));
+  text('sourceCount',sources.filter(s=>s.present!==false).length);text('nodeCount',nodes.filter(n=>n.present!==false).length);
+  text('liveCount',rows(state.live).reduce((sum,p)=>sum+rows(p).length,0)+' / '+(10*depth()));
+  if(rows(state.new_sources).length)notices.push('新增机场: '+rows(state.new_sources).map(sourceLine).join(', '));
+  if(rows(state.gone_sources).length)notices.push('当前未载入机场: '+rows(state.gone_sources).map(sourceLine).join(', ')+' / 请先检查订阅状态，不等于实测断线。');
+  const gone=nodes.filter(n=>n.present===false);
+  if(gone.length)notices.push('历史旧配置: '+gone.length+' 个，保留用于核对运行池；同名节点可能已更新连接参数，不代表节点都被删除。');
+  $('sourceNotice').hidden=!notices.length;$('sourceChanges').replaceChildren(...notices.map(s=>el('li','',s)));
+  const previous=$('airport').value,airports=new Map();
+  for(const n of nodes)airports.set(String(n.airport||''),n.airport_name||n.airport||'未知机场');
+  const all=el('option','','全部机场');all.value='';
+  $('airport').replaceChildren(all,...[...airports].sort((a,b)=>String(a[1]).localeCompare(String(b[1]),'zh-CN')).map(([key,name])=>{const option=el('option','',name);option.value=key;return option;}));
+  if([...$('airport').options].some(o=>o.value===previous))$('airport').value=previous;
+  // Region strings are produced by pool_manager.py; the page lists only what
+  // the current node set contains and never infers a region itself.
+  const previousRegion=$('region').value,regions=new Set();
+  for(const n of nodes)regions.add(clean(n.region||'其他'));
+  const anyRegion=el('option','','全部地区');anyRegion.value='';
+  $('region').replaceChildren(anyRegion,...[...regions].sort((a,b)=>a.localeCompare(b,'zh-CN')).map(name=>{const option=el('option','',name);option.value=name;return option;}));
+  if([...$('region').options].some(o=>o.value===previousRegion))$('region').value=previousRegion;
+}
+function nodeBody(label){
+  const n=node(label)||{},body=el('div','slot-body');
+  const top=el('div','row spread'),title=el('span','label',label),grade=el('span','badge '+(n.quality_grade==='A'?'good':'muted'),n.quality_grade||'未评级');
+  grade.title=clean('质量状态: '+(n.quality_status||'未检测')+' / 得分: '+(n.quality_score??'-'));
+  top.append(title,grade);body.append(top);
+  const name=el('div','node-name',(n.airport_name||n.airport||'未知机场')+' / '+(n.region||'其他')+' / '+(n.name||'未登记节点'));name.title=name.textContent;body.append(name);
+  const facts=el('div','facts');facts.append(el('span','',ms(n.median)),el('span','',n.egress?'历史IP '+n.egress:'需完整质量检测'));body.append(facts);
+  const note=el('div','facts '+(!n.present||n.stale?'bad':'muted'));
+  note.textContent=clean(!node(label)?'节点未登记':!n.present||n.stale?(n.status_text||'旧配置不在当前订阅中'):n.ok==null?'尚未检测；加入或生成候选时按需补测':'延迟成功 '+n.ok+'/3 / 最差 '+ms(n.worst));
+  body.append(note);body.title=clean('检测时间: '+time(n.measured_at));return body;
+}
+function canDrag(label){const n=node(label);return !!n&&n.present!==false&&!n.stale;}
+function button(label,action,pool,index,locked=false){
+  const b=el('button','small',label);b.type='button';b.dataset.action=action;b.dataset.pool=pool;b.dataset.index=index;b.dataset.lock=String(locked);return b;
+}
+function renderPools(){
+  const fragment=document.createDocumentFragment();
+  model.draft.forEach((pool,p)=>{
+    const group=rows(model.state.groups)[p]||{},card=el('section','pool'),head=el('div','pool-head');
+    head.append(el('h3','pool-name',(group.port??18081+p)+' / '+(group.display||'出口'+(p+1))));
+    const account=el('span','pool-account',group.account||'');account.title=account.textContent;head.append(account);card.append(head);
+    const slots=el('div','slots');
+    for(let i=0;i<Math.max(depth(),pool.length);i++){
+      const label=pool[i],slot=el('div','slot'+(label?'':' empty'));
+      slot.dataset.pool=p;slot.dataset.index=i;slot.dataset.canDrag=String(!!label&&canDrag(label));slot.draggable=!!label&&canDrag(label);
+      slot.append(el('span','rank',i+1));
+      if(label){
+        slot.dataset.label=label;if(!canDrag(label))slot.classList.add('invalid');slot.append(nodeBody(label));
+        if(group.now&&group.now===label)slot.classList.add('in-use');
+        const actions=el('div','slot-actions');actions.append(button('上移','up',p,i,i===0),button('下移','down',p,i,i===pool.length-1),button('移除','remove',p,i));slot.append(actions);
+      }else slot.append(el('span','','拖入节点 / 第 '+(i+1)+' 顺位'));
+      slots.append(slot);
+    }
+    card.append(slots);fragment.append(card);
+  });
+  $('pools').replaceChildren(fragment);text('draftCount',model.draft.flat().length+' / '+(10*depth()));
+}
+function filteredNodes(){
+  if(!model.state)return [];
+  const query=$('search').value.trim().toLowerCase(),airport=$('airport').value,region=$('region').value,assigned=new Set(model.draft.flat());
+  return Object.entries(model.state.nodes).filter(([label,n])=>{
+    return (!airport||String(n.airport||'')===airport)&&(!region||clean(n.region||'其他')===region)&&(!$('onlyAvailable').checked||(canDrag(label)&&Number(n.ok)===3&&Number(n.median)>0))&&(!$('onlyUnassigned').checked||!assigned.has(label))&&(!query||[label,n.airport_name,n.region,n.name,n.egress,n.server].map(x=>clean(x).toLowerCase()).join(' ').includes(query));
+  }).sort(([a],[b])=>a.localeCompare(b,'en',{numeric:true}));
+}
+function renderLibrary(){
+  const nodes=filteredNodes(),assigned=new Set(model.draft.flat()),fragment=document.createDocumentFragment();
+  for(const [label,n] of nodes){
+    const card=el('div','node'+(model.selected.has(label)?' selected':'')+(!canDrag(label)?' unavailable':''));
+    card.dataset.label=label;card.dataset.canDrag=String(canDrag(label));card.draggable=canDrag(label);
+    const check=el('input');check.type='checkbox';check.checked=model.selected.has(label);check.dataset.label=label;check.dataset.lock=String(n.present===false);check.setAttribute('aria-label',clean('选择 '+label));
+    const body=nodeBody(label);if(assigned.has(label))body.append(el('span','badge muted','草稿已分配'));
+    card.append(check,body);fragment.append(card);
+  }
+  if(!nodes.length)fragment.append(el('div','library-empty','没有符合筛选条件的节点'));
+  $('library').replaceChildren(fragment);text('libraryCount',nodes.length+' / '+Object.keys(model.state?.nodes||{}).length);updateControls();
+}
+function renderValidation(){
+  const v=validate();text('validCount',v.errors.length?'未通过':'通过');$('validCount').className=v.errors.length?'bad':'good';
+  text('validationSummary','草稿校验: '+v.errors.length+' 项错误, '+v.warnings.length+' 项提醒'+(dirty()?' / 浏览器基本校验, 保存后以后端为准':''));
+  $('validationItems').replaceChildren(...v.errors.map(e=>el('li','bad',e)),...v.warnings.map(e=>el('li','warn',e)));
+  if(v.errors.length)$('validationPanel').open=true;
+}
+function renderManage(){
+  renderSources();renderPools();renderLibrary();renderValidation();updateControls();
+  const updates=rows(model.state?.draft_updates),signature=JSON.stringify(updates);
+  if(signature!==draftUpdatesLogged){draftUpdatesLogged=signature;for(const line of updates)notify('自动更新草稿: '+line,'warn',false);}
+}
+// Every draft edit goes to the backend at once: the manual save button is gone,
+// so nothing may sit only in the browser waiting for a press nobody expects.
+function draftChanged(){renderPools();renderLibrary();renderValidation();updateControls();autoSaveDraft();}
+function autoSaveDraft(){
+  if(model.draft.length!==10)return;
+  if(model.busy){notify('后台正在忙, 这次改动尚未落盘, 可稍后点「重试保存」。','warn');return;}
+  run('autosave','自动保存草稿',async()=>{
+    await request('/api/manage/draft',{exits:model.draft,expected_revision:model.revision});
+    await loadManage(true);notify('草稿已自动保存, 尚未应用到 Clash Verge。');
+  });
+}
+function move(source,targetPool,targetIndex){
+  if(model.busy||!source||!canDrag(source.label))return;
+  const pools=model.draft,target=pools[targetPool];if(!target)return;
+  const fromPool=source.pool,fromIndex=source.index,inside=Number.isInteger(fromPool);
+  if(inside&&pools[fromPool]?.[fromIndex]!==source.label)return;
+  if(inside&&fromPool===targetPool){
+    let index=Math.min(targetIndex,target.length);
+    pools[fromPool].splice(fromIndex,1);if(fromIndex<index)index--;
+    target.splice(index,0,source.label);draftChanged();return;
+  }
+  if(target.includes(source.label)){notify('节点已在目标出口中。','warn');return;}
+  const n=node(source.label);
+  run('edit','加入池子',async()=>{
+    const result=await request('/api/manage/edit',{exits:model.draft,labels:[source.label],target:targetPool,
+      position:targetIndex,source:inside?fromPool:null,expected_revision:model.revision,
+      expected_nodes:{[source.label]:{airport:n.airport,key:n.key}}});
+    model.state=result;model.draft=copyDraft(result.draft);model.revision=result.revision;renderManage();
+  });
+}
+function bindDrag(container){
+  container.addEventListener('dragstart',event=>{
+    const card=event.target.closest('[data-can-drag]');
+    if(!card||model.busy||card.dataset.canDrag!=='true'||event.target.closest('button,input')){event.preventDefault();return;}
+    model.drag={label:card.dataset.label};
+    if(card.dataset.pool!==undefined){model.drag.pool=Number(card.dataset.pool);model.drag.index=Number(card.dataset.index);}
+    event.dataTransfer.effectAllowed=Number.isInteger(model.drag.pool)?'move':'copy';event.dataTransfer.setData('text/plain',card.dataset.label);card.classList.add('dragging');
+  });
+  container.addEventListener('dragend',()=>{model.drag=null;document.querySelectorAll('.dragging,.drop-over').forEach(e=>e.classList.remove('dragging','drop-over'));});
+}
+$('pools').addEventListener('dragover',event=>{
+  const slot=event.target.closest('.slot');if(!slot||!model.drag||model.busy)return;
+  event.preventDefault();event.dataTransfer.dropEffect=Number.isInteger(model.drag.pool)?'move':'copy';
+  document.querySelectorAll('.drop-over').forEach(e=>{if(e!==slot)e.classList.remove('drop-over');});slot.classList.add('drop-over');
+});
+$('pools').addEventListener('dragleave',event=>{const slot=event.target.closest('.slot');if(slot&&!slot.contains(event.relatedTarget))slot.classList.remove('drop-over');});
+$('pools').addEventListener('drop',event=>{
+  const slot=event.target.closest('.slot');if(!slot||!model.drag||model.busy)return;
+  event.preventDefault();const source=model.drag;model.drag=null;slot.classList.remove('drop-over');
+  const box=slot.getBoundingClientRect(),pool=model.draft[Number(slot.dataset.pool)],after=slot.dataset.label&&event.clientY>box.top+box.height/2&&(!pool||pool.length<depth());
+  move(source,Number(slot.dataset.pool),Number(slot.dataset.index)+(after?1:0));
+});
+$('pools').addEventListener('click',event=>{
+  const b=event.target.closest('button[data-action]');if(!b||model.busy||b.disabled)return;
+  const p=Number(b.dataset.pool),i=Number(b.dataset.index),pool=model.draft[p];
+  if(b.dataset.action==='remove')pool.splice(i,1);
+  else{const j=i+(b.dataset.action==='up'?-1:1);if(j<0||j>=pool.length)return;[pool[i],pool[j]]=[pool[j],pool[i]];}
+  draftChanged();
+});
+$('library').addEventListener('change',event=>{
+  const check=event.target;if(!check.matches('input[data-label]')||model.busy)return;
+  if(check.checked&&model.selected.size>=200){check.checked=false;notify('每次最多选择 200 个节点。','warn');return;}
+  if(check.checked)model.selected.add(check.dataset.label);else model.selected.delete(check.dataset.label);
+  check.closest('.node').classList.toggle('selected',check.checked);updateControls();
+});
+bindDrag($('pools'));bindDrag($('library'));
+for(const id of ['search','airport','region','onlyAvailable','onlyUnassigned'])$(id).addEventListener('input',renderLibrary);
+$('selectVisible').onclick=()=>{
+  for(const [label,n] of filteredNodes()){if(model.selected.size>=200)break;if(n.present!==false)model.selected.add(label);}
+  renderLibrary();if(model.selected.size===200)notify('选择已达到 200 个上限, 可调整筛选后分批检测。','warn');
+};
+$('clearSelected').onclick=()=>{model.selected.clear();renderLibrary();};
+function consumers(row){
+  const names=[];for(const [key,prefix] of [['magpie','Magpie'],['axon','AxonHub'],['fpb','fpbrowser']]){
+    for(const r of rows(row[key])){
+      const off=key==='magpie'&&!r.enabled;
+      names.push(prefix+' '+(r.name||r.account||'账号')+(r.id!=null&&r.id!==r.name?' ('+r.id+')':'')+(off?'（停用）':''));
+    }
+  }return names;
+}
+async function loadOverview(){
+  try{const data=await request('/api/state');if(!Array.isArray(data?.rows))throw new Error('概览数据不完整');model.overview=data;renderOverview();}
+  catch(error){text('overviewStamp',(model.overview?'保留上次快照。':'')+'概览读取失败：'+safeMessage(error)+'。可点击刷新重试。');throw error;}
+}
+function renderOverview(){
+  const state=model.overview;if(!state)return;
+  const wrap=$('overviewRows').closest('.table-wrap'),keepTop=wrap?wrap.scrollTop:0;
+  text('overviewStamp','快照时间: '+(state.stamp||time(state.at))+' / 只读运行状态 / 可见时每 15 秒刷新');
+  const direct=rows(state.magpie_all).filter(r=>r.port===0);
+  $('magpieDirect').hidden=!direct.length;
+  text('directCount','Magpie 直连 '+direct.length+' 个（不占用出口端口）');
+  text('directNames',direct.map(r=>r.name+(r.enabled?'':'（停用）')).join('、'));
+  const fragment=document.createDocumentFragment();
+  for(const row of rows(state.rows)){
+    const tr=el('tr');
+    for(const value of [row.port,row.display||row.group||'-',row.now||'-',row.position?row.position+' / '+rows(row.members).length:'-',ms(row.delay)])tr.append(el('td','',value));
+    tr.append(el('td',row.listening?'good':'bad',row.listening?'监听中':'未监听'));
+    const consumerCell=el('td'),names=consumers(row);
+    if(names.length>5){const details=el('details');details.append(el('summary','',names.length+' 个消费者'),...names.map(n=>el('span','consumer',n)));consumerCell.append(details);}
+    else consumerCell.append(...(names.length?names:['-']).map(n=>el('span','consumer',n)));
+    tr.append(consumerCell);const ip=el('td'),egress=row.egress||{};
+    const cell=el('div','mono ip',egress.text||row.exit_ip||'当前出口未知');
+    const detail=(egress.status?('状态: '+egress.status):'')+(egress.target?(' / 目标: '+egress.target):'')+(egress.error?(' / '+safeMessage(egress.error)):'');
+    if(detail)cell.title=clean(detail);
+    ip.append(cell);
+    if(egress.error&&!egress.text)ip.append(el('div','bad',safeMessage(egress.error)));
+    tr.append(ip);
+    const action=el('td'),b=el('button','small','测 IP');b.dataset.port=String(row.port);b.dataset.lock=String(!row.listening);action.append(b);tr.append(action);fragment.append(tr);
+  }
+  if(!rows(state.rows).length){const tr=el('tr'),td=el('td','muted','没有运行端口数据');td.colSpan=9;tr.append(td);fragment.append(tr);}
+  $('overviewRows').replaceChildren(fragment);updateControls();
+  if(wrap)wrap.scrollTop=keepTop;
+}
+async function probe(port,id){await run(id,'实测 IP',async()=>{const result=await request('/api/probe',{port:port==='all'?'all':Number(port)});await loadOverview();if(rows(result.skipped).length)notify('另一个检测正在进行, 端口 '+result.skipped.join(', ')+' 这次没有测, 稍后再测。','warn');else notify(port==='all'?'全部端口 IP 检测完成':'端口 '+port+' IP 检测完成');});}
+$('overviewRows').onclick=event=>{const b=event.target.closest('button[data-port]');if(b&&!b.disabled)probe(b.dataset.port,'');};
+$('probeAll').onclick=()=>probe('all','probeAll');
+// While the overview tab is on screen, re-read it on a slow timer. It never
+// runs during another action and never stacks with itself, so a manual probe
+// and the timer cannot fight over the page.
+setInterval(()=>{
+  if(model.view!=='overview'||model.busy||overviewAuto||$('overviewView').hidden)return;
+  overviewAuto=true;
+  loadOverview().catch(()=>{}).finally(()=>{overviewAuto=false;});
+},15000);
+// Refresh only saved, idle drafts; never discard a pending local edit or probe.
+setInterval(()=>{
+  if(model.view!=='manage'||model.busy||dirty()||model.drag||document.hidden)return;
+  run('refresh','同步订阅与草稿',()=>loadManage());
+},300000);
+function switchView(view){
+  if(model.busy)return;model.view=view;
+  $('manageView').hidden=view!=='manage';$('overviewView').hidden=view!=='overview';$('actionBar').hidden=view!=='manage';
+  for(const [id,name] of [['tabManage','manage'],['tabOverview','overview']]){$(id).classList.toggle('active',view===name);$(id).setAttribute('aria-pressed',String(view===name));}
+  if(view==='overview')run('tabOverview','读取概览',loadOverview);
+}
+$('tabManage').onclick=()=>switchView('manage');$('tabOverview').onclick=()=>switchView('overview');
+$('refresh').onclick=()=>run('refresh','刷新',async()=>{if(model.view==='overview')await loadOverview();else await loadManage();});
+$('sync').onclick=()=>run('sync','同步登记',async()=>{await request('/api/manage/sync',{});await loadManage();notify('登记已同步，草稿已跟随唯一同名节点更新，运行池未改变。');});
+$('retrySave').onclick=autoSaveDraft;
+$('reset').onclick=()=>{
+  if(!confirm('放弃手动编排，恢复当前运行池的成员? 同名节点的参数更新仍会自动跟随到草稿，不会应用到 Clash Verge，也不会重载核心。'))return;
+  run('reset','放弃草稿',async()=>{await loadManage(true);await request('/api/manage/reset',{expected_revision:model.revision});await loadManage(true);notify('手动编排已放弃，草稿已按当前订阅同步，运行池未改变。');});
+};
+function testNodes(quality){
+  const labels=[...model.selected];if(!labels.length||labels.length>200)return;
+  const expected_nodes=Object.fromEntries(labels.map(label=>[label,{airport:node(label)?.airport,key:node(label)?.key}]));
+  run(quality?'quality':'test',quality?'完整质量检测':'连接测试',async()=>{
+    notify('开始串行检测 '+labels.length+' 个节点, 可能需要数分钟。请保持页面打开, 不会自动重试。','warn');
+    const limit=quality?25:200;
+    for(let i=0;i<labels.length;i+=limit){await request('/api/manage/test',{labels:labels.slice(i,i+limit),quality,expected_nodes});}
+    await loadManage();notify('节点检测完成, 已刷新结果。');
+  });
+}
+$('test').onclick=()=>testNodes(false);$('quality').onclick=()=>testNodes(true);
+  $('emit').onclick=()=>run('emit','生成候选',async()=>{await request('/api/manage/emit',{expected_revision:model.revision});await loadManage();notify('候选已生成并验证, 尚未应用到 Clash Verge。');});
+$('apply').onclick=()=>{
+  if(model.busy||dirty()||validate().errors.length)return;
+  if(!confirm('应用已保存的草稿到 Clash Verge 的旧出口池（'+exitScope()+'）?\n\n后端将校验候选并更新 Clash Verge 的 Script.js 与 clash-verge.yaml，然后重载现有 Clash 核心，可能中断正在使用 Clash 的连接；失败会回滚。此操作只影响旧出口池，不会改动 ExitBoard-New 独立后台。必须二次确认。')){notify('已取消应用, 没有发送请求。','warn');return;}
+  run('apply','应用到 Clash Verge',async()=>{await request('/api/manage/apply',{confirm:true,expected_revision:model.revision});await loadManage(true);notify('已应用到 Clash Verge。可切换运行概览核对当前节点。');});
+};
+window.addEventListener('beforeunload',event=>{if(dirty()||model.busy){event.preventDefault();event.returnValue='';}});
+run('refresh','读取状态',()=>loadManage(true));
+</script>
+</body>
+</html>
