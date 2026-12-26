@@ -16,10 +16,12 @@ main{padding-bottom:16px}.metric{border:0;background:transparent;padding:4px 12p
 .panel-head p,.filters p{font-size:12px;color:var(--muted)}.slot.empty{min-height:34px}.slot:not(.empty){min-height:70px}.slot-actions{flex-flow:row wrap;align-content:center;align-items:center;max-width:92px}.slot.in-use .rank{color:var(--now)}.node.unavailable{opacity:1}.notice summary{cursor:pointer;font-weight:650}.pager{padding:8px 12px;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:6px}.pager small{font-size:12px;color:var(--muted)}.pager button{font-size:12px}.pager [disabled]{opacity:.55}
 #toast.bad{background:#41252c;border-color:#b97880}.filters,.actions{scroll-margin-bottom:70px}::selection{background:#315e52;color:white}input{caret-color:var(--blue)}.library,.pool-grid,.table-wrap{scrollbar-color:#607681 #19232c}
 .actions{position:static;box-shadow:none}.pool{align-self:start}.slot-actions button{min-height:24px}#validationPanel summary,#logPanel summary{padding-block:9px}
+.actions .trial-panel{margin:0;padding:12px 13px}
 .pool-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px}.pool-toolbar p{font-size:12px;color:var(--muted)}.pool-toolbar-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.pool-policy{padding:8px 12px;color:var(--muted);font-size:12px;border-top:1px solid var(--line)}.pool-grid{min-height:0;max-height:min(68vh,900px)}
 .source-page-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:14px}.source-page-head p{color:var(--muted);margin-top:3px}.source-stats{text-align:right;white-space:nowrap;color:var(--muted)}.source-stats strong{display:block;color:var(--text);font:20px/1.3 Consolas,monospace}.source-form{display:grid;grid-template-columns:minmax(0,2fr) minmax(180px,1fr) auto;align-items:end;gap:10px;padding:14px;background:var(--panel);border:1px solid var(--line);border-radius:8px;margin-bottom:12px}.source-form label{display:grid;gap:5px;color:var(--muted);font-size:13px}.source-form input{width:100%}.source-form p{grid-column:1/-1;color:var(--muted);font-size:12px;overflow-wrap:anywhere}.sources-toolbar{display:flex;align-items:center;gap:10px;margin:14px 0 8px}.sources-toolbar #sourceTotals{flex:1}.source-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:10px}.source-card{min-width:0;padding:12px;background:var(--panel);border:1px solid var(--line);border-radius:8px}.source-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}.source-card-title{font-weight:650;overflow-wrap:anywhere}.source-card-host{font:12px Consolas,monospace;color:var(--muted);overflow-wrap:anywhere;margin-top:2px}.source-card-facts{display:grid;grid-template-columns:1fr 1fr;gap:5px 12px;margin-top:10px;font-size:12px;color:var(--muted)}.source-card-error{margin-top:8px;color:var(--bad);overflow-wrap:anywhere}.source-empty{grid-column:1/-1;padding:26px 12px;text-align:center;background:var(--panel);border:1px dashed var(--line);border-radius:8px;color:var(--muted)}.action-group{display:flex;align-items:center;gap:6px;padding-left:8px;border-left:1px solid var(--line)}.action-group:first-child{padding-left:0;border-left:0}body{min-width:0}.workspace{grid-template-columns:minmax(0,2fr) minmax(300px,1fr)}
 progress.quota-meter{display:block;width:100%;height:6px;margin-top:12px;accent-color:var(--blue);appearance:none;border:0;border-radius:3px;overflow:hidden;background:var(--line)}
 progress.quota-meter::-webkit-progress-bar{background:var(--line)}progress.quota-meter::-webkit-progress-value{background:var(--blue)}progress.quota-meter::-moz-progress-bar{background:var(--blue)}
+.trial-panel{display:flex;align-items:center;justify-content:space-between;gap:9px 14px;flex-wrap:wrap;border:1px solid #765f3e;background:#2b251d;border-radius:7px;padding:9px 12px;margin:0 0 12px;color:var(--warn)}.trial-panel[hidden]{display:none}.trial-main{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;min-width:0;flex:1 1 360px}.trial-main strong{white-space:nowrap}.trial-message{color:var(--text);font-size:13px}.trial-count{font:600 18px/1.2 Consolas,monospace;color:var(--text);font-variant-numeric:tabular-nums;white-space:nowrap}.trial-count[hidden]{display:none}.trial-actions{display:flex;gap:7px;flex-wrap:wrap}.trial-actions[hidden]{display:none}.trial-panel.pending,.trial-panel.preparing{border-color:#8c6f3f;background:#2e2719}.trial-panel.confirmed,.trial-panel.rolled_back{border-color:#3f7a66;background:#182e28;color:var(--good)}.trial-panel.rollback_failed,.trial-panel.conflict{border-color:#7f4549;background:#2a1d23;color:var(--bad)}
 @media(max-width:900px){.source-form{grid-template-columns:1fr 1fr}.source-url-label,.source-form p{grid-column:1/-1}.source-form #addSource{justify-self:start}}
 @media(max-width:760px){.workspace{grid-template-columns:minmax(0,1fr)}.pool-toolbar{align-items:flex-start;flex-wrap:wrap}.pool-toolbar-actions{width:100%;justify-content:space-between}.source-page-head{align-items:flex-start;flex-direction:column}.source-stats{text-align:left}.source-form{grid-template-columns:minmax(0,1fr)}.source-url-label,.source-form p{grid-column:auto}.sources-toolbar{flex-wrap:wrap}.sources-toolbar #sourceTotals{flex-basis:100%;order:3}.action-buttons{width:100%;justify-content:flex-start}.action-group{flex-wrap:wrap}.pool-grid{max-height:none}}
 @media(max-width:560px){header h1{margin-right:auto}header .stamp{flex-basis:100%;order:4;font-size:12px}header nav{order:5}header nav button{flex:1}}
@@ -38,6 +40,7 @@ progress.quota-meter::-webkit-progress-bar{background:var(--line)}progress.quota
 <span id="busyText" role="status"></span><button id="refresh">刷新</button>
 </header>
 <main>
+<section id="trialPanel" class="trial-panel" hidden aria-label="试发布保护"><div class="trial-main"><strong id="trialTitle">试发布</strong><span id="trialMessage" class="trial-message" role="status"></span><strong id="trialCountdown" class="trial-count" hidden></strong></div><div id="trialActions" class="trial-actions" role="group" aria-label="试发布操作" hidden><button id="trialConfirm" class="primary" data-label="保留本次发布">保留本次发布</button><button id="trialRollback" class="danger" data-label="立即回退">立即回退</button></div></section>
 <section id="manageView">
 <div class="summary">
 <div class="metric"><strong id="sourceCount">-</strong><span>当前机场</span></div>
@@ -86,7 +89,7 @@ progress.quota-meter::-webkit-progress-bar{background:var(--line)}progress.quota
 <details class="panel log-panel" id="logPanel"><summary>操作记录 <span id="logCount">0</span></summary><ol id="log" aria-live="polite"></ol></details>
 </main>
 <footer class="actions" id="actionBar">
-<div><strong id="saveState">状态未读取</strong><div class="hint">草稿每次改动后自动保存。生成候选与发布仍需校验通过, 发布只会更新 ExitBoard-New 私有后台, 必须二次确认。</div></div>
+<div><strong id="saveState">状态未读取</strong><div class="hint">草稿每次改动后自动保存。发布只会更新 ExitBoard-New 私有后台；已有发布时，需在 2 分钟内确认保留，否则自动回退，可能短暂断连。</div></div>
 <div class="action-buttons"><div class="action-group" role="group" aria-label="草稿操作"><button id="retrySave" hidden>重试保存</button><button id="reset" data-label="放弃草稿">放弃草稿</button></div><div class="action-group" role="group" aria-label="发布操作"><button id="emit" data-label="生成候选">生成候选</button><button id="apply" class="danger" data-label="发布到 ExitBoard-New">发布到 ExitBoard-New</button></div></div>
 </footer>
 <div id="toast" role="status" hidden></div>
@@ -94,6 +97,9 @@ progress.quota-meter::-webkit-progress-bar{background:var(--line)}progress.quota
 'use strict';
 const $ = id => document.getElementById(id);
 const model = {state:null,revision:null,draft:[],selected:new Set(),busy:false,busyId:'',view:'manage',overview:null,drag:null,logs:0};
+// The server alone decides expiration. Display the remaining time from its latest reply.
+const trial={view:null,until:0,timer:0,poll:0,verifying:false,notice:''};
+const TRIAL_DEFAULT_SECONDS=120, TRIAL_PHASES=['idle','preparing','pending','confirmed','rolled_back','rollback_failed','conflict'];
 const pageSize=48, byLabel=new Intl.Collator('en',{numeric:true});
 let pageNo=0, libraryPages=0, searchIndex=[], filterFrame=0;
 function indexNodes(nodes){
@@ -111,7 +117,7 @@ function clean(value){
   }).join('');
 }
 function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=clean(text);return e;}
-function text(id,value){$(id).textContent=clean(value);}
+function text(id,value){const s=clean(value);if($(id).textContent!==s)$(id).textContent=s;}
 function rows(value){return Array.isArray(value)?value:[];}
 function node(label){return model.state?.nodes?.[label];}
 function copyDraft(value){return rows(value).map(pool=>rows(pool).slice());}
@@ -137,6 +143,118 @@ function notify(message,level='good',toast=true){
   model.logs++;text('logCount',model.logs);
   if(level==='bad')$('logPanel').open=true;
   if(toast){clearTimeout(toastTimer);text('toast',messageText);$('toast').className=level==='bad'?'bad':'';$('toast').hidden=false;toastTimer=setTimeout(()=>$('toast').hidden=true,6500);}
+}
+function shutdownTrial(){
+  if(trial.timer)clearInterval(trial.timer);
+  if(trial.poll)clearTimeout(trial.poll);
+  trial.timer=0;trial.poll=0;trial.until=0;
+}
+function trialOf(data){
+  const view=data?.trial;
+  if(!view||typeof view!=='object'||!TRIAL_PHASES.includes(view.phase))return null;
+  if(!['idle','conflict'].includes(view.phase)&&(typeof view.id!=='string'||!view.id))return null;
+  return view;
+}
+function trialActive(){return trial.view?.phase==='preparing'||trial.view?.phase==='pending'||trial.view?.phase==='rollback_failed';}
+function trialLeft(){return Math.max(0,Math.ceil((trial.until-Date.now())/1000));}
+function applyTrial(view){
+  const oldId=trial.view?.id,oldPhase=trial.view?.phase;
+  shutdownTrial();trial.notice='';
+  trial.view=view?.phase==='idle'?null:view;
+  if(!trial.view)return;
+  const phase=view.phase;
+  if(phase==='pending'){
+    trial.until=Date.now()+1000*Math.max(0,Number(view.remaining)||0);
+    trial.timer=setInterval(renderTrial,500);
+  }
+  scheduleRefreshTrial();
+  // A state change here is worth one log line, not a repeating toast.
+  if(oldId&&oldId===view.id&&oldPhase!==phase){
+    if(phase==='confirmed')notify('已确认保留本次发布。','good');
+    else if(phase==='rolled_back')notify('已回退到旧配置。','warn');
+    else if(phase==='rollback_failed')notify('回退未确认，可重试立即回退。','bad');
+    else if(phase==='conflict')notify('运行文件被其他操作修改，未覆盖。','bad');
+  }
+}
+function trialStatusMessage(view){
+  const phase=view.phase;
+  if(phase==='pending'){
+    const left=trialLeft();
+    if(left>0)return '未确认将在倒计时结束后自动回退，期间可能短暂断连。';
+    return '倒计时结束，正在向后端确认回退结果…';
+  }
+  if(phase==='preparing')return '正在校验并启动新配置，回退计时尚未开始…';
+  if(phase==='confirmed')return safeMessage(view.message||'已确认保留本次发布。');
+  if(phase==='rolled_back')return safeMessage(view.message||'已回退到旧配置。');
+  if(phase==='rollback_failed')return safeMessage(view.message||'回退未确认，可重试立即回退。');
+  if(phase==='conflict')return safeMessage(view.message||'运行文件被其他操作修改，未覆盖。');
+  return safeMessage(view.message||'');
+}
+function renderTrial(){
+  const view=trial.view,panel=$('trialPanel');
+  if(!view||view.phase==='idle'){panel.hidden=true;shutdownTrial();return;}
+  panel.hidden=false;panel.className='trial-panel '+view.phase;
+  const phase=view.phase,left=Math.max(0,trialLeft());
+  text('trialTitle',phase==='pending'?(left>0?'试发布待确认':'试发布超时'):phase==='preparing'?'试发布准备中':phase==='confirmed'?'试发布已保留':phase==='rolled_back'?'试发布已回退':phase==='rollback_failed'?'回退未确认':'试发布冲突');
+  const pending=(trial.verifying||trial.poll)?'正向后端确认回退结果，请稍候…':trialStatusMessage(view);
+  const message=trial.notice||(phase==='pending'&&left<=0?pending:trialStatusMessage(view));
+  text('trialMessage',message);
+  const count=$('trialCountdown');
+  count.hidden=phase!=='pending';if(!count.hidden)text('trialCountdown','剩余 '+String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0'));
+  const confirmable=phase==='pending'&&left>0,rollbackable=phase==='pending'||phase==='rollback_failed';
+  $('trialConfirm').hidden=!confirmable;$('trialConfirm').disabled=model.busy||!confirmable;$('trialConfirm').title=confirmable?'':'已超过确认时限，不能确认';
+  $('trialRollback').disabled=model.busy||!rollbackable;$('trialRollback').title='';
+  $('trialActions').hidden=!confirmable&&!rollbackable;
+}
+function scheduleRefreshTrial(){
+  if(trial.poll||trial.verifying||!trialActive()||document.hidden)return;
+  trial.poll=setTimeout(refreshTrial,trialLeft()>3?3000:1000);
+}
+async function refreshTrial(){
+  clearTimeout(trial.poll);trial.poll=0;
+  if(trial.verifying||document.hidden)return;
+  if(model.busy){scheduleRefreshTrial();return;}
+  const previous=trial.view;
+  trial.verifying=true;
+  try{
+    const current=await trialStatusSnapshot();
+    if(model.busy||previous!==trial.view)return;
+    if(!current){trial.notice='暂未读到确认结果，请稍候或刷新。';return;}
+    applyTrial(current);
+    if(previous?.id!==current.id||previous?.phase!==current.phase)await syncAfterTrialChange();
+  }finally{
+    trial.verifying=false;renderTrial();updateControls();scheduleRefreshTrial();
+  }
+}
+async function syncAfterTrialChange(replace=false){
+  try{await loadManage(replace);}
+  catch(error){
+    // The action itself succeeded; a brief core reload must not read as a failure.
+    trial.notice='状态暂未刷新，稍后点刷新重试。';renderTrial();updateControls();
+  }
+}
+async function trialStatusSnapshot(){
+  try{
+    const response=await fetch('/api/manage/trial-status',{mode:'same-origin',redirect:'error',cache:'no-store'});
+    if(!response.ok)return null;
+    return trialOf(await response.json());
+  }catch{return null;}
+}
+function trialAction(id,label,path){
+  run(id,label,async()=>{
+    let response;
+    try{response=await request(path,{trial_id:trial.view?.id});}
+    catch(error){
+      // A failed write may still have moved the trial (timeout, conflict, rollback failure).
+      const incoming=await trialStatusSnapshot();
+      if(incoming){applyTrial(incoming);renderTrial();await syncAfterTrialChange();}
+      else {renderTrial();updateControls();scheduleRefreshTrial();}
+      throw error;
+    }
+    const incoming=trialOf(response);
+    if(incoming)applyTrial(incoming);
+    await syncAfterTrialChange();
+  });
 }
 function report(data){
   for(const [key,level] of [['messages','good'],['warnings','warn'],['errors','bad']]){
@@ -172,12 +290,16 @@ function acceptManage(state,replace){
   if(!state?.nodes||!Array.isArray(state.draft)||!Array.isArray(state.live)||!Array.isArray(state.groups)||!Number.isSafeInteger(state.exit_count)||state.exit_count<0||!Number.isSafeInteger(state.depth)||state.depth<=0||!state.revision)throw new Error('管理状态格式不完整，请刷新并检查服务版本。');
   const keep=!replace&&dirty();
   model.state=state;if(!keep){model.draft=copyDraft(state.draft);model.revision=state.revision;}
+  if(trialOf(state))applyTrial(state.trial);
   for(const label of model.selected)if(!canDrag(label))model.selected.delete(label);
-  $('loadError').hidden=true;text('stamp','出口池读取于 '+new Date().toLocaleTimeString('zh-CN',{hour12:false}));renderManage();
+  $('loadError').hidden=true;text('stamp','出口池读取于 '+new Date().toLocaleTimeString('zh-CN',{hour12:false}));renderManage();renderTrial();
 }
 async function loadManage(replace=false){
   try{acceptManage(await request('/api/manage/state'),replace);
-  }catch(e){text('loadError',e.message);$('loadError').hidden=false;throw e;}
+  }catch(e){
+    if(trial.view){trial.notice='状态暂未刷新：'+safeMessage(e);renderTrial();updateControls();}
+    text('loadError',e.message);$('loadError').hidden=false;throw e;
+  }
 }
 function validate(){
   const errors=[],warnings=[];
@@ -208,7 +330,12 @@ function updateControls(){
   // draft_saved is the backend's own record of a stored draft; a draft equal to
   // the live pool still counts as pending until the backend clears it.
   const stored=ready&&(model.state.draft_saved===true||savedDiffers());
-  const blocked={reset:!ready||(!modified&&!stored),test:!ready||!model.selected.size,quality:!ready||!model.selected.size,emit:!ready||modified||v.errors.length>0,apply:!ready||modified||v.errors.length>0,selectVisible:!ready,clearSelected:!model.selected.size,probeAll:!model.overview?.rows.some(r=>r.listening),sync:!ready||modified,addExit:!ready||modified};
+  const trialView=trial.view, trialBusy=trialActive()||trialView?.phase==='conflict';
+  const blocked={reset:!ready||(!modified&&!stored)||trialBusy,test:!ready||!model.selected.size||trialBusy,quality:!ready||!model.selected.size||trialBusy,
+    emit:!ready||modified||v.errors.length>0||trialBusy,apply:!ready||modified||v.errors.length>0||trialBusy,
+    selectVisible:!ready,clearSelected:!model.selected.size,probeAll:!model.overview?.rows.some(r=>r.listening)||trialBusy,sync:!ready||modified||trialBusy,addExit:!ready||modified||trialBusy,
+    trialConfirm:!trialView||trialView.phase!=='pending'||trialLeft()<=0,
+    trialRollback:!trialView||!(trialView.phase==='pending'||trialView.phase==='rollback_failed')};
   $('retrySave').hidden=!modified||model.busyId==='autosave';
   blocked.prevPage=pageNo===0;blocked.nextPage=pageNo+1>=libraryPages;
   document.querySelectorAll('button').forEach(b=>{
@@ -223,8 +350,10 @@ function updateControls(){
   // owes a button press: say so, or the state reads as a normal pending edit.
   text('dirtyBadge',modified?(model.busyId==='autosave'?'正在保存':'自动保存未完成'):stored?'已保存，未发布':'与运行池一致');
   $('dirtyBadge').className='badge '+(modified?'warn':stored?'good':'muted');
-  text('saveState',modified?'草稿尚未保存':stored?'草稿已保存，'+(v.errors.length?'请先处理校验错误':'可以生成候选或发布'):'与运行池一致');
-  $('emit').title=$('apply').title=modified?'草稿尚未成功保存':v.errors.length?'请先处理草稿校验错误, 再生成候选或应用':'';
+  text('saveState',modified?'草稿尚未保存':trialActive()?'试发布进行中，请先确认保留或回退':stored?'草稿已保存，'+(v.errors.length?'请先处理校验错误':'可以生成候选或发布'):'与运行池一致');
+  $('emit').title=$('apply').title=modified?'草稿尚未成功保存':v.errors.length?'请先处理草稿校验错误, 再生成候选或应用':trialActive()?'请先确认或回退进行中的试发布':'';
+  if(ready&&stored&&!v.errors.length&&!trialActive()&&model.state.has_published===true)$('apply').title='已有发布：发布后需在 120 秒内确认保留，否则自动回退，可能短暂断连。';
+  renderTrial();
 }
 // Airport names come from subscriptions, so they stay display-only strings.
 function sourceName(source){return typeof source==='string'?source:(source?.name||source?.key||source?.prefix||source?.uid||'未命名机场');}
@@ -320,7 +449,7 @@ function renderValidation(){
 }
 function renderManage(){
   searchIndex=indexNodes(model.state.nodes);
-  renderSources();renderPools();renderLibrary();renderValidation();
+  renderSources();renderPools();renderLibrary();renderValidation();renderTrial();
   const updates=rows(model.state.draft_updates),signature=JSON.stringify(updates);
   if(signature!==draftUpdatesLogged){draftUpdatesLogged=signature;for(const line of updates)notify('自动更新草稿: '+line,'warn',false);}
 }
@@ -382,6 +511,7 @@ async function loadSourceList(){
 }
 async function refreshSource(sourceId){
   if(!sourceId)return;
+  if(trialActive()){notify('试发布进行中，请先确认保留或立即回退。','warn');return;}
   await run('sourceRefresh','刷新订阅',async()=>{
     let result;
     try{result=await request('/api/sources/refresh',{id:sourceId});}
@@ -497,9 +627,11 @@ function renderOverview(){
   $('overviewRows').replaceChildren(fragment);updateControls();
   if(wrap)wrap.scrollTop=keepTop;
 }
-async function probe(port,id){await run(id,'实测 IP',async()=>{const result=await request('/api/probe',{port:port==='all'?'all':Number(port)});await loadOverview();if(rows(result.skipped).length)notify('另一个检测正在进行, 端口 '+result.skipped.join(', ')+' 这次没有测, 稍后再测。','warn');else notify(port==='all'?'全部端口 IP 检测完成':'端口 '+port+' IP 检测完成');});}
+async function probe(port,id){if(trialActive()){notify('试发布进行中，请先确认保留或立即回退。','warn');return;}await run(id,'实测 IP',async()=>{const result=await request('/api/probe',{port:port==='all'?'all':Number(port)});await loadOverview();if(rows(result.skipped).length)notify('另一个检测正在进行, 端口 '+result.skipped.join(', ')+' 这次没有测, 稍后再测。','warn');else notify(port==='all'?'全部端口 IP 检测完成':'端口 '+port+' IP 检测完成');});}
 $('overviewRows').onclick=event=>{const b=event.target.closest('button[data-port]');if(b&&!b.disabled)probe(b.dataset.port,'');};
 $('probeAll').onclick=()=>probe('all','probeAll');
+// A trial left open in another tab still runs; the event only re-reads state.
+window.addEventListener('focus',()=>{if(model.state&&!model.busy)refreshTrial();});
 // While the overview tab is on screen, re-read it on a slow timer. It never
 // runs during another action and never stacks with itself, so a manual probe
 // and the timer cannot fight over the page.
@@ -522,13 +654,14 @@ function switchView(view){
   if(view==='manage')run('tabManage','读取草稿',()=>loadManage());
 }
 $('tabManage').onclick=()=>switchView('manage');$('tabSources').onclick=()=>switchView('sources');$('tabOverview').onclick=()=>switchView('overview');
-$('refresh').onclick=()=>run('refresh','刷新',model.view==='overview'?loadOverview:()=>loadManage());
+$('refresh').onclick=()=>run('refresh','刷新',model.view==='overview'?loadOverview:async()=>{await loadManage();if(trialActive())await refreshTrial(true);});
 $('addExit').onclick=addExit;
 $('retrySave').onclick=autoSaveDraft;
 async function submitSource(event){
   event.preventDefault();
   const url=$('sourceUrl').value.trim(),name=$('sourceName').value.trim();
   if(!url||model.busy)return;
+  if(trialActive()){notify('试发布进行中，请先确认保留或立即回退。','warn');return;}
   try{if(!['http:','https:'].includes(new URL(url).protocol))throw new Error();}
   catch{const msg='请输入完整的 HTTP 或 HTTPS 订阅链接。';text('sourceError',msg);$('sourceError').hidden=false;return;}
   $('sourceUrl').value='';
@@ -556,13 +689,48 @@ function testNodes(quality){
   });
 }
 $('test').onclick=()=>testNodes(false);$('quality').onclick=()=>testNodes(true);
-$('emit').onclick=()=>run('emit','生成候选',async()=>{await request('/api/manage/emit',{expected_revision:model.revision});await loadManage();notify('候选已生成并验证，尚未发布到 ExitBoard-New。');});
-$('apply').onclick=()=>{
-  if(model.busy||dirty()||validate().errors.length)return;
-  if(!confirm('发布已保存的草稿到 ExitBoard-New 独立后台（'+exitScope()+'）?\n\n后端将完整验证候选并在失败时回滚。此操作只更新本实例的私有后台，不会改动 Clash Verge 的旧出口；发布后新端口才会监听。必须二次确认。')){notify('已取消发布, 没有发送请求。','warn');return;}
-  run('apply','发布到 ExitBoard-New',async()=>{await request('/api/manage/apply',{confirm:true,expected_revision:model.revision});await loadManage(true);notify('已发布到 ExitBoard-New。可切换运行概览核对当前节点。');});
+$('emit').onclick=()=>{if(model.busy||dirty()||trialActive())return;run('emit','生成候选',async()=>{await request('/api/manage/emit',{expected_revision:model.revision});await loadManage();notify('候选已生成并验证，尚未发布到 ExitBoard-New。');});};
+$('trialConfirm').onclick=()=>{
+  if(model.busy)return;
+  const view=trial.view;
+  if(!view||view.phase!=='pending'||trialLeft()<=0)return;
+  if(!confirm('确认保留本次新出口发布？\n\n只停止自动回退，不会改动已发布的节点。')){notify('已取消确认，倒计时继续。','warn');return;}
+  trialAction('trialConfirm','确认保留','/api/manage/trial-confirm');
 };
-window.addEventListener('pagehide',()=>{$('sourceUrl').value='';});
+$('trialRollback').onclick=()=>{
+  if(model.busy)return;
+  const view=trial.view;
+  if(!view||!(view.phase==='pending'||view.phase==='rollback_failed'))return;
+  if(!confirm('立即回退到发布前的旧出口配置？\n\n回退是受保护的单实例重启，期间可能短暂断连，旧配置恢复后会回读确认。')){notify('已取消立即回退。','warn');return;}
+  trialAction('trialRollback','立即回退','/api/manage/trial-rollback');
+};
+$('apply').onclick=()=>{
+  if(model.busy||dirty()||validate().errors.length||trialActive()||!model.state)return;
+  const trialPublish=model.state.has_published===true;
+  if(typeof model.state.has_published!=='boolean'){notify('请先重启管理网页服务，再使用带保护的发布。','bad');return;}
+  const warning=trialPublish?'新出口会重启，连接可能短暂中断。请在 2 分钟内检查业务并点「保留本次发布」，否则自动回退。':'首次发布没有旧配置可回退，验证通过后将直接生效。';
+  if(!confirm('将已保存的草稿发布到新出口（'+exitScope()+'）？\n\n'+warning+'\n\n旧版 Clash 出口不变。'))return;
+  const payload={confirm:true,expected_revision:model.revision,...(trialPublish?{trial_seconds:TRIAL_DEFAULT_SECONDS}:{})};
+  run('apply','发布到 ExitBoard-New',async()=>{
+    let result;
+    try{result=await request('/api/manage/apply',payload);}
+    catch(error){
+      const incoming=await trialStatusSnapshot();
+      if(incoming){applyTrial(incoming);renderTrial();await syncAfterTrialChange();}
+      throw error;
+    }
+    const incoming=trialOf(result);
+    if(incoming)applyTrial(incoming);
+    await syncAfterTrialChange(true);
+    if(trial.view?.phase==='preparing')notify('已提交到 ExitBoard-New，正在启动试发布保护。','warn');
+    else if(!trialPublish)notify('已发布到新出口。可切换运行概览核对当前节点。');
+  });
+};
+window.addEventListener('pagehide',()=>{$('sourceUrl').value='';shutdownTrial();});
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){if(trial.timer){clearInterval(trial.timer);trial.timer=0;}if(trial.poll){clearTimeout(trial.poll);trial.poll=0;}return;}
+  if(model.state)refreshTrial();
+});
 window.addEventListener('beforeunload',event=>{if(dirty()||model.busy){event.preventDefault();event.returnValue='';}});
 run('refresh','读取状态',()=>loadManage(true));
 </script>

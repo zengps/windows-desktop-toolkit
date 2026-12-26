@@ -101,6 +101,16 @@ class LogonRecovery(unittest.TestCase):
         self.launch.assert_not_called()
         self.backend.assert_not_called()
 
+    def test_failed_trial_recovery_prevents_start_even_if_candidate_is_valid(self):
+        with mock.patch.object(pm, "_trial_record", return_value={"phase": "pending"}), \
+                mock.patch.object(pm, "resume_trial_guard", return_value={"ok": False}) as recover:
+            self.assertFalse(self.run_recovery(timeout=0))
+            self.assertEqual(self.events[0][1]["state"], "start-pending")
+            self.assertFalse(self.run_recovery(logon=False))
+            recover.assert_called_once()
+        self.backend.assert_not_called()
+        self.launch.assert_not_called()
+
     def test_missing_publication_is_not_initialized_from_a_draft(self):
         self.online(True)
         self.rows[False] = []

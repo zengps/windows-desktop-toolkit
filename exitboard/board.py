@@ -128,7 +128,7 @@ POOL_REGISTRY = pool_manager.independent_runtime.REGISTRY
 
 MAGPIE_PROVIDERS = Path.home() / ".config" / "magpie" / "providers.json"
 AXON_DB = Path(r"D:\APP\axonhub\data\axonhub.db")
-FPB = Path(r"D:\APP\fpbrowser")
+FPB = Path(r"E:\OMP\签到\fpbrowser")
 
 # Only the private backend is a service dependency of this overview.
 SERVICES: list[tuple[str, int, str]] = []
@@ -1463,6 +1463,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if path == "/api/manage/state":
             self._json(pool_manager.state())
             return
+        if path == "/api/manage/trial-status":
+            self._json(pool_manager.trial_status())
+            return
         if path == "/api/probe":
             self._json({"ok": False, "errors": ["探测须使用 POST"]}, 405)
             return
@@ -1531,7 +1534,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             "/api/manage/refresh-pool": lambda: pool_manager.refresh_pool(force=bool(body.get("force"))),
             "/api/manage/emit": lambda: pool_manager.emit_candidate(expected_revision=body.get("expected_revision")),
             "/api/manage/apply": lambda: pool_manager.apply_candidate(
-                body.get("confirm"), expected_revision=body.get("expected_revision")),
+                body.get("confirm"), expected_revision=body.get("expected_revision"),
+                trial_seconds=body.get("trial_seconds")),
+            "/api/manage/trial-confirm": lambda: pool_manager.confirm_trial(body.get("trial_id")),
+            "/api/manage/trial-rollback": lambda: pool_manager.rollback_trial(body.get("trial_id")),
             "/api/backend/init": lambda: pool_manager.initialize_backend(
                 first_port=body.get("first_port"),
                 import_verge=body.get("import_verge", False)),
@@ -1678,7 +1684,11 @@ def run_command(name: str, payload: dict) -> dict:
         "refresh-pool": lambda: pool_manager.refresh_pool(
             progress=_stderr_progress, force=bool(payload.get("force")), desktop=True),
         "apply": lambda: pool_manager.apply_candidate(payload.get("confirm"),
-                                                         progress=_stderr_progress, expected_revision=payload.get("expected_revision")),
+                                                         progress=_stderr_progress, expected_revision=payload.get("expected_revision"),
+                                                         trial_seconds=payload.get("trial_seconds")),
+        "trial-status": pool_manager.trial_status,
+        "trial-confirm": lambda: pool_manager.confirm_trial(payload.get("trial_id")),
+        "trial-rollback": lambda: pool_manager.rollback_trial(payload.get("trial_id")),
     }
     handler = handlers.get(name)
     if handler is None:
@@ -1713,7 +1723,7 @@ def main() -> int:
                          "overview / probe / state / live-groups / sync / exit-add / draft / reset / "
                          "test / latency / fast-latency / refresh-ip / edit / refresh-pool / emit / apply / "
                          "backend-init / backend-start / backend-stop / sources / source-add / source-refresh / "
-                         "source-rename / source-delete")
+                         "source-rename / source-delete / trial-status / trial-confirm / trial-rollback")
 
     ap.add_argument("--payload", metavar="JSON", default="",
                     help="命令参数（JSON 对象；留空表示 {}）；"

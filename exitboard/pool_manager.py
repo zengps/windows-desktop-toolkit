@@ -88,7 +88,7 @@ SCREEN_WORKERS = 8
 TIMING_WORKERS = 1
 # A single failed probe NEVER kills a node. One pass through these exits once
 # reported four of them dead and every one answered on retry seconds later
-# (D:\APP\fpbrowser\NOTES.md, 2026-08-23), and the run on 2026-09-15 lost
+# (E:\OMP\签到\fpbrowser\NOTES.md, 2026-08-23), and the run on 2026-09-15 lost
 # P40 the same way. These are real nodes over the public internet, so an
 # occasional reset or timeout is normal: a screening miss only means "not proven
 # alive yet", and death requires failing the serial confirmation too.
@@ -386,15 +386,265 @@ def _operation():
         _operation_mutex.release()
 
 
-def _serialized(action):
+def _locked(action):
     @wraps(action)
     def wrapped(*args, **kwargs):
         try:
             with _operation():
                 return action(*args, **kwargs)
-        except _PoolBusy as exc:
+        except (_PoolBusy, _PoolFailure) as exc:
             return _error(str(exc))
     return wrapped
+
+
+def _serialized(action):
+    # Don't let a slow subscription refresh or admission test hold the rollback lock.
+    @_locked
+    @wraps(action)
+    def change(*args, **kwargs):
+        if independent_runtime._home:
+            record = _trial_record()
+            if _trial_active(record) or (record and record["phase"] == "conflict"):
+                return _error("请先处理上一笔试发布，未执行其他修改", trial=_trial_view(record))
+        return action(*args, **kwargs)
+    return change
+
+
+_TRIAL_ACTIVE = ("preparing", "pending", "rollback_failed")
+_TRIAL_PHASES = (*_TRIAL_ACTIVE, "confirmed", "rolled_back", "conflict")
+_TRIAL_ATTEMPTS = 3
+
+
+def _trial_root():
+    return VERGE / "var" / "exitboard-trial"
+
+
+def _trial_file():
+    return _trial_root() / "active.json"
+
+
+def _trial_dir(trial_id):
+    return _trial_root() / trial_id
+
+
+def _trial_record():
+    if not independent_runtime._home:
+        return None
+    try:
+        record = json.loads(_trial_file().read_bytes())
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError):
+        raise _PoolFailure("试发布状态损坏，拒绝覆盖") from None
+    if (not isinstance(record, dict) or not isinstance(record.get("id"), str)
+            or not re.fullmatch(r"[0-9a-f]{32}", record["id"])
+            or record.get("phase") not in _TRIAL_PHASES
+            or type(record.get("seconds")) is not int or not 30 <= record["seconds"] <= 1800
+            or (record["phase"] == "pending" and (type(record.get("deadline")) not in (int, float)
+                                                 or not 0 < record["deadline"] < 1e11))):
+        raise _PoolFailure("试发布状态无效，拒绝覆盖")
+    for key in ("old_hashes", "new_hashes"):
+        hashes = record.get(key)
+        if (not isinstance(hashes, dict) or set(hashes) != {SCRIPT.name, RUNTIME.name}
+                or not all(isinstance(h, str) and re.fullmatch(r"[0-9a-f]{64}", h) for h in hashes.values())):
+            raise _PoolFailure("试发布校验记录无效，拒绝覆盖")
+    return record
+
+
+def _trial_active(record):
+    return bool(record and record["phase"] in _TRIAL_ACTIVE)
+
+
+def _trial_view(record):
+    if not record:
+        return {"phase": "idle"}
+    deadline = record["deadline"] if record["phase"] == "pending" else 0
+    return {"id": record["id"], "phase": record["phase"], "seconds": record["seconds"],
+            "remaining": max(0, int(deadline - time.time() + .999)), "deadline": deadline,
+            "message": clean(record.get("message"))}
+
+
+def _safe_trial_view():
+    try:
+        return _trial_view(_trial_record())
+    except _PoolFailure as exc:
+        return {"phase": "conflict", "message": str(exc)}
+
+
+def trial_status():
+    """All reads are passive, including web GETs and desktop polling."""
+    return _ok(trial=_safe_trial_view())
+
+
+def _write_trial(record):
+    _atomic_json(_trial_file(), record)
+    try:
+        with (_trial_root() / "events.jsonl").open("a", encoding="utf-8") as log:
+            print(json.dumps({"at": time.time(), **_trial_view(record)}, ensure_ascii=False), file=log)
+    except OSError:
+        pass  # The atomic state, not the optional event log, controls recovery.
+
+
+def _finish_trial(record, phase, message):
+    record.update(phase=phase, message=message)
+    _write_trial(record)
+    if phase in ("confirmed", "rolled_back"):
+        shutil.rmtree(_trial_dir(record["id"]), ignore_errors=True)
+    return _trial_view(record)
+
+
+def _spawn_trial_watcher(trial_id):
+    watcher = Path(__file__).with_name("rollback_watch.py")
+    ready = _trial_dir(trial_id) / "watcher-ready"
+    ready.unlink(missing_ok=True)
+    flags = (subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS
+             if os.name == "nt" else 0)
+    process = subprocess.Popen([sys.executable, "-E", "-s", str(watcher), "--trial", trial_id],
+                               cwd=str(ROOT), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                               stderr=subprocess.DEVNULL, env=dict(os.environ, EXITBOARD_HOME=str(VERGE)),
+                               creationflags=flags, start_new_session=os.name != "nt")
+    end = time.monotonic() + 10
+    while process.poll() is None and time.monotonic() < end:
+        if ready.is_file():
+            return process
+        time.sleep(.05)
+    if process.poll() is None:
+        process.terminate()
+        process.wait(timeout=3)
+    raise _PoolFailure("自动回滚计时器未能就绪，未发布")
+
+
+def _prepare_trial(seconds, backups, initial, candidate_hashes):
+    if not independent_runtime._home or set(backups) != {SCRIPT, RUNTIME}:
+        raise _PoolFailure("试发布需要完整的独立出口旧配置")
+    if not SCRIPT.is_file() or not RUNTIME.is_file():
+        raise _PoolFailure("找不到上一份发布配置")
+    if type(seconds) is not int or not 30 <= seconds <= 1800:
+        raise _PoolFailure("自动回滚时限须为 30–1800 秒")
+    trial_id = secrets.token_hex(16)
+    directory = _trial_dir(trial_id)
+    directory.mkdir(parents=True, mode=0o700)
+    record = {"id": trial_id, "phase": "preparing", "seconds": seconds, "message": "正在切换",
+              "old_hashes": {path.name: digest for path, digest in initial.items()},
+              "new_hashes": {path.name: digest for path, digest in candidate_hashes.items()},
+              "old_pid": independent_runtime._recorded_pid()}
+    try:
+        for path, source in backups.items():
+            saved = directory / source.name
+            shutil.copy2(source, saved)
+            _require_hash(saved, initial[path])
+        _write_trial(record)
+        watcher = _spawn_trial_watcher(trial_id)
+        record["watcher_pid"] = watcher.pid
+        _write_trial(record)
+        return record, watcher
+    except Exception:
+        current = _trial_record()
+        if current and current["id"] == trial_id:
+            _trial_file().unlink(missing_ok=True)
+        shutil.rmtree(directory, ignore_errors=True)
+        raise
+
+
+def _check_trial_live(rows):
+    groups = _readback(rows)
+    _check_listener_ports(rows, active=True)
+    if any(group["now"] not in group["all"] for group in groups):
+        raise _PoolFailure("出口尚未选中有效成员")
+    return groups
+
+
+def _rollback_trial_locked(record):
+    directory = _trial_dir(record["id"])
+    try:
+        # Check both sides of the pair BEFORE restoring either. During a crash
+        # or retry one side can already be old. No other digest belongs to us.
+        copies = {}
+        for path in (SCRIPT, RUNTIME):
+            old = record["old_hashes"][path.name]
+            backup = directory / (path.name + ".bak")
+            _require_hash(backup, old)
+            current = _file_hash(path)
+            if current == old:
+                continue
+            if current != record["new_hashes"][path.name]:
+                message = "运行文件被其他操作修改，未覆盖，已保留回滚副本"
+                return _error(message, trial=_finish_trial(record, "conflict", message))
+            copies[path] = (backup, current)
+        rows = parse_exits((directory / (SCRIPT.name + ".bak")).read_text(encoding="utf-8-sig"))
+        validate_exits(rows, DEPTH, len(rows))
+        for path, (backup, digest) in copies.items():
+            _replace_across_volumes(backup, path, expected=digest)
+        for path in (SCRIPT, RUNTIME):
+            _require_hash(path, record["old_hashes"][path.name])
+        # The original process has never read the candidate. A retry after
+        # restoring the old process must not kill it again either.
+        pid = independent_runtime._recorded_pid()
+        if pid and pid not in (record.get("old_pid"), record.get("restored_pid")):
+            if record.get("new_pid") and pid != record["new_pid"]:
+                raise _PoolFailure("核心已由其他操作更换，未停止进程")
+            independent_runtime.stop()
+        independent_runtime.ensure_started()
+        record["restored_pid"] = independent_runtime._recorded_pid()
+        groups = _check_trial_live(rows)
+    except Exception as exc:
+        record["attempts"] = record.get("attempts", 0) + 1
+        message = "回滚未确认，已保留回滚副本：" + _shown(exc)
+        return _error(message, trial=_finish_trial(record, "rollback_failed", message))
+    return _ok(trial=_finish_trial(record, "rolled_back", "已恢复并回读旧出口"), groups=groups)
+
+
+@_locked
+def rollback_trial(trial_id, *, automatic=False):
+    record = _trial_record()
+    if not record or not _trial_active(record) or record["id"] != trial_id:
+        return _error("试发布已结束或编号不匹配", trial=_trial_view(record))
+    if automatic and record["phase"] == "pending" and time.time() < record["deadline"]:
+        return _error("自动回滚时限尚未到", trial=_trial_view(record))
+    return _rollback_trial_locked(record)
+
+
+@_locked
+def confirm_trial(trial_id):
+    record = _trial_record()
+    if not record or record["id"] != trial_id or record["phase"] != "pending":
+        return _error("没有匹配的待确认发布", trial=_trial_view(record))
+    if time.time() < record["deadline"]:
+        try:
+            for path in (SCRIPT, RUNTIME):
+                _require_hash(path, record["new_hashes"][path.name])
+            rows = parse_exits(SCRIPT.read_text(encoding="utf-8-sig"))
+            _check_trial_live(rows)
+            if independent_runtime._recorded_pid() != record["new_pid"]:
+                raise _PoolFailure("试发布核心已更换")
+            for path in (SCRIPT, RUNTIME):
+                _require_hash(path, record["new_hashes"][path.name])
+        except _PoolBusy as exc:
+            return _error(str(exc), trial=_finish_trial(record, "conflict", "文件已变化，未确认，已保留回滚副本"))
+        except (OSError, RuntimeError, ValueError) as exc:
+            return _error("未确认保留：" + _shown(exc), trial=_trial_view(record))
+        if time.time() < record["deadline"]:
+            return _ok(trial=_finish_trial(record, "confirmed", "已确认保留本次发布"))
+    rolled = _rollback_trial_locked(record)
+    return _error("试发布已超时：" + rolled["trial"]["message"], trial=rolled["trial"])
+
+
+@_locked
+def resume_trial_guard():
+    """Do not boot an unconfirmed candidate after a reboot or a lost guard."""
+    record = _trial_record()
+    if not record or not _trial_active(record):
+        return _ok(trial=_trial_view(record))
+    if record["phase"] == "pending" and time.time() < record["deadline"]:
+        import psutil
+        try:
+            watcher = psutil.Process(record["watcher_pid"])
+            if (watcher.cmdline()[-3:] == [str(Path(__file__).with_name("rollback_watch.py")), "--trial", record["id"]]
+                    and independent_runtime._recorded_pid() == record["new_pid"]):
+                return _ok(trial=_trial_view(record))
+        except (psutil.Error, OSError):
+            pass
+    return _rollback_trial_locked(record)
 
 
 def _file_hash(path):
@@ -953,10 +1203,13 @@ def _desktop_live_rows(*, legacy=None):
 
 
 def live_groups():
-    """Poll only published desktop selections; no draft lock, probes or writes."""
+    """Poll published selections and trial state; never writes or probes."""
     rows, selected = _desktop_live_rows()
-    return _ok(groups=[{"group": group, "port": port, "now": selected.get((group, port), "")}
-                       for group, _account, port, _members in rows])
+    result = _ok(groups=[{"group": group, "port": port, "now": selected.get((group, port), "")}
+                         for group, _account, port, _members in rows])
+    if independent_runtime._home:
+        result["trial"] = _safe_trial_view()
+    return result
 
 
 def _draft_group(index, first_port):
@@ -976,12 +1229,15 @@ def _desktop_groups(count, first_port):
     return sorted(groups.values(), key=lambda row: int(row["group"].split("-")[1]))
 
 
-@_serialized
+@_locked
 def state(*, desktop=False, reconcile=True):
     try:
-        _builder, inventory, draft, draft_exits, live, revision = _snapshot(reconcile=reconcile)
+        trial = _safe_trial_view()
+        _builder, inventory, draft, draft_exits, live, revision = _snapshot(
+            reconcile=reconcile and trial["phase"] not in _TRIAL_ACTIVE)
         if draft_exits is None:
-            return _error("草稿结构无效，请刷新后检查草稿")
+            return _error("草稿结构无效，请刷新后检查草稿",
+                          has_published=SCRIPT.is_file(), trial=trial)
         registry = inventory.get("registry") or {}
         draft_error = _draft_error(draft)
         # The web manager still targets its private workspace. Desktop selection
@@ -1004,6 +1260,7 @@ def state(*, desktop=False, reconcile=True):
                    live=live if SCRIPT.exists() or _exit_limit() == EXIT_COUNT else [],
                    draft=draft_exits,
                    draft_saved=isinstance(draft, dict),
+                   has_published=SCRIPT.is_file(), trial=trial,
                    draft_error=draft_error,
                    draft_updates=_notice_text(draft) if not draft_error else [],
                    groups=groups,
@@ -1291,7 +1548,7 @@ def emit_candidate(progress=None, expected_revision=None):
     return _emit_candidate(progress, expected_revision)
 
 
-def _emit_candidate(progress=None, expected_revision=None, apply=False, apply_target=None):
+def _emit_candidate(progress=None, expected_revision=None, apply=False, apply_target=None, trial_seconds=None):
     _check_revision(expected_revision)
     revision = draft_revision()
     target = None
@@ -1352,8 +1609,11 @@ def _emit_candidate(progress=None, expected_revision=None, apply=False, apply_ta
             _check_revision(revision)
             if apply:
                 apply_fn = apply_target or (apply_script if independent_runtime._home else apply_legacy_script)
-                return apply_fn(target, progress=progress, expected_revision=revision,
-                                expected_candidate=_file_hash(target))
+                kwargs = {"progress": progress, "expected_revision": revision,
+                          "expected_candidate": _file_hash(target)}
+                if independent_runtime._home and trial_seconds is not None:
+                    kwargs["trial_seconds"] = trial_seconds
+                return apply_fn(target, **kwargs)
             return _ok(bytes=target.stat().st_size, validation=check,
                        sha256=_file_hash(target))
         finally:
@@ -1747,7 +2007,7 @@ def _core_t_detail(tested, secrets):
 
 
 @_serialized
-def apply_script(source, progress=None, expected_revision=None, expected_candidate=None):
+def apply_script(source, progress=None, expected_revision=None, expected_candidate=None, trial_seconds=None):
     """Validate and apply a private snapshot; rollback only our own replacements."""
     work = None
     runtime_scratch = None
@@ -1757,8 +2017,11 @@ def apply_script(source, progress=None, expected_revision=None, expected_candida
     secrets = []
     previous_rows = []
     reload_outcome = "not-requested"
+    trial = watcher = None
     try:
         _check_revision(expected_revision)
+        if trial_seconds is not None and not RUNTIME.is_file():
+            raise _PoolFailure("旧运行配置缺失，无法保护试发布")
         independent_runtime.ensure_layout()
         independent_runtime.ensure_core()
         independent_runtime.ensure_runtime()
@@ -1801,25 +2064,53 @@ def apply_script(source, progress=None, expected_revision=None, expected_candida
                 shutil.copy2(path, backup)
                 _require_hash(backup, expected)
                 backups[path] = backup
-        for source_path, target in ((candidate, SCRIPT), (runtime_scratch, RUNTIME)):
-            digest = _file_hash(source_path)
+        sources = {SCRIPT: candidate, RUNTIME: runtime_scratch}
+        hashes = {path: _file_hash(source) for path, source in sources.items()}
+        if trial_seconds is not None:
+            if not previous_rows:
+                raise _PoolFailure("没有可回退的旧出口，不能试发布")
+            validate_exits(previous_rows, DEPTH, len(previous_rows))
+            _check_trial_live(previous_rows)
+            trial, watcher = _prepare_trial(trial_seconds, backups, initial, hashes)
+        for target, source_path in sources.items():
             _replace_across_volumes(source_path, target, expected=initial[target])
-            installed[target] = digest
+            installed[target] = hashes[target]
         for path, expected in installed.items():
             _require_hash(path, expected)
-        reload_outcome = "unknown"
-        try:
-            _reload(RUNTIME)
-        except _CoreReloadFailure as exc:
-            reload_outcome = "unknown" if exc.may_have_applied else "not-applied"
-            raise
-        reload_outcome = "applied"
-        groups = _readback(rows)
-        _check_listener_ports(rows, active=True)
+        if trial is not None:
+            # A clean, guarded restart does not depend on the old controller
+            # accepting PUT /configs. Only the verified private PID can stop.
+            if not watcher or watcher.poll() is not None or independent_runtime._recorded_pid() != trial["old_pid"]:
+                raise _PoolFailure("保护进程退出或原核心已变化，未切换")
+            independent_runtime.stop()
+            independent_runtime.ensure_started()
+            trial["new_pid"] = independent_runtime._recorded_pid()
+            groups = _check_trial_live(rows)
+        else:
+            reload_outcome = "unknown"
+            try:
+                _reload(RUNTIME)
+            except _CoreReloadFailure as exc:
+                reload_outcome = "unknown" if exc.may_have_applied else "not-applied"
+                raise
+            groups = _readback(rows)
+            _check_listener_ports(rows, active=True)
         for path, expected in installed.items():
             _require_hash(path, expected)
-        return _ok(groups=groups, path=str(SCRIPT), revision=draft_revision())
+        result = _ok(groups=groups, path=str(SCRIPT), revision=draft_revision())
+        if trial is not None:
+            if not watcher or watcher.poll() is not None:
+                raise _PoolFailure("保护进程已退出，拒绝保留试发布")
+            trial.update(phase="pending", deadline=time.time() + trial["seconds"], message="待确认保留")
+            _write_trial(trial)
+            result["trial"] = _trial_view(trial)
+        return result
     except Exception as exc:
+        if trial is not None:
+            rolled = _rollback_trial_locked(trial)
+            result = _error("试发布失败：" + _shown(exc), trial=rolled["trial"])
+            result["errors"].append(rolled["trial"]["message"])
+            return result
         conflicts = []
         # An external edit is not ours to undo. Keep its file and our backup.
         for target, expected in installed.items():
@@ -2113,14 +2404,20 @@ def apply_legacy_script(source, progress=None, expected_revision=None, expected_
 
 
 @_serialized
-def apply_candidate(confirm, progress=None, expected_revision=None):
+def apply_candidate(confirm, progress=None, expected_revision=None, trial_seconds=None):
     if confirm is not True:
         target = "独立后台" if independent_runtime._home else "Clash"
         return _error("请先确认应用到" + target)
     _check_revision(expected_revision)
-    apply_target = apply_script if independent_runtime._home else apply_legacy_script
+    if not independent_runtime._home:
+        if trial_seconds is not None:
+            return _error("旧版 Clash 不支持定时试发布")
+        return _emit_candidate(progress=progress, expected_revision=expected_revision,
+                               apply=True, apply_target=apply_legacy_script)
+    if trial_seconds is not None and (type(trial_seconds) is not int or not 30 <= trial_seconds <= 1800):
+        return _error("自动回滚时限须为 30–1800 秒", trial=_safe_trial_view())
     return _emit_candidate(progress=progress, expected_revision=expected_revision,
-                           apply=True, apply_target=apply_target)
+                           apply=True, apply_target=apply_script, trial_seconds=trial_seconds)
 
 
 class _TestFailure(RuntimeError):

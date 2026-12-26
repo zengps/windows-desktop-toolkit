@@ -267,9 +267,12 @@ namespace ExitBoard
                 input.Close();
                 // edit / refresh-pool / emit / apply can all start an isolated core
                 // and probe nodes serially, so they get the same long budget as test.
+                // confirm may have to roll back an expired trial; both writes can
+                // restart the core, so neither may be killed mid-transaction.
                 bool longRunning = command == "test" || command == "fast-latency" || command == "refresh-ip" || command == "edit" || command == "refresh-pool"
-                    || command == "emit" || command == "apply";
-                int timeout = command == "live-groups" ? 10000 : (longRunning ? 30 * 60 * 1000 : 3 * 60 * 1000);
+                    || command == "emit" || command == "apply" || command == "trial-confirm" || command == "trial-rollback";
+                int timeout = command == "live-groups" ? 10000 : command == "trial-status" ? 15000
+                    : (longRunning ? 30 * 60 * 1000 : 3 * 60 * 1000);
                 if (!p.WaitForExit(timeout))
                 {
                     // Kill the whole tree: python's finally never runs after a hard
@@ -869,10 +872,10 @@ namespace ExitBoard
                 };
                 filterDelay.Tick += delegate { filterDelay.Stop(); RefreshLibrary(); };
             }
-            FormClosed += delegate { filterDelay.Dispose(); };
+            FormClosed += delegate { filterDelay.Dispose(); if (trialBackend != null) { Backend running = trialBackend; ThreadPool.QueueUserWorkItem(delegate { running.Cancel(); }); } };
             BuildUi(); Shown += delegate { RunCommand("state", new Dictionary<string, object>(), HandleState, "正在读取池状态"); };
             latencyTimer.Interval = 500;
-            latencyTimer.Tick += delegate { PumpLatency(); PollLiveIfDue(); };
+            latencyTimer.Tick += delegate { PumpLatency(); PollLiveIfDue(); TickTrial(); };
             latencyTimer.Start();
             FormClosing += OnClosing;
             Application.AddMessageFilter(this);
@@ -1022,7 +1025,11 @@ namespace ExitBoard
             log = new TextBox(); log.Dock = DockStyle.Fill; log.Multiline = true; log.ReadOnly = true; log.ScrollBars = ScrollBars.Vertical; log.BackColor = Ink.LogBack; log.ForeColor = TextColor; log.BorderStyle = BorderStyle.FixedSingle;
             logPanel = new Panel(); logPanel.Dock = DockStyle.Bottom; logPanel.Height = Font.Height * 9 + Px(12); logPanel.Visible = false; logPanel.Padding = new Padding(0, Px(4), 0, 0);
             logPanel.Controls.Add(log);
-            if (Config.IsNewUi) Controls.Add(BuildWorkspace(split, toolbar));
+            if (Config.IsNewUi) {
+                Controls.Add(BuildWorkspace(split, toolbar));
+                trialBar = BuildTrialBar();
+                Controls.Add(trialBar);
+            }
             else { Controls.Add(split); Controls.Add(notice); Controls.Add(toolbar); }
             Controls.Add(logPanel); Controls.Add(status);
             if (Config.IsNewUi) {
@@ -1042,7 +1049,7 @@ namespace ExitBoard
                 right.Controls.Add(libraryBar);
                 tips.SetToolTip(search, "Ctrl+F 搜索；Esc 清空。可按标签、机场、地区、节点名或 IP 查找。");
                 tips.SetToolTip(emitButton, "校验并生成候选，不改变运行出口");
-                tips.SetToolTip(applyButton, "需二次确认；只更新当前新实例");
+                tips.SetToolTip(applyButton, "发布前需确认；已有发布时 2 分钟内不保留就自动回退");
             }
             // Text-dependent sizes are measured only now: a control takes the
             // form's font when it joins the form, and measuring earlier used the
@@ -1302,6 +1309,12 @@ namespace ExitBoard
         // caller is a button the user pressed and can simply read the log.
         private void RunCommand(string command, object payload, Action<Dictionary<string, object>> success, Action failure, string message)
         {
+            RunCommand(command, payload, success, failure, message, null);
+        }
+        // `refusal` sees the business reply of a rejected write, which is where
+        // trial-status/confirm/rollback carry the latest trial state.
+        private void RunCommand(string command, object payload, Action<Dictionary<string, object>> success, Action failure, string message, Action<Dictionary<string, object>> refusal)
+        {
             if (busy) return;
             bool sourceCommand = command == "sources" || command.StartsWith("source-", StringComparison.Ordinal);
             Backend interruptedLatency = PauseLatencyForOperation();
@@ -1361,6 +1374,7 @@ namespace ExitBoard
                                 MessageBox.Show(this, title + detail,
                                     Config.Title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                             }
+                            if (refusal != null) refusal(result.Data);
                             if (failure != null) failure();
                             return;
                         }
@@ -1390,6 +1404,7 @@ namespace ExitBoard
             // free, flush it: BeginInvoke so this runs after the current handler
             // returns, rather than reentering RunCommand from inside SetBusy.
             if (!value && draftSavePending) BeginInvoke((MethodInvoker)delegate { if (!busy && draftSavePending) AutoSaveDraft(); });
+            if (!value && trialRefreshPending) BeginInvoke((MethodInvoker)delegate { if (!busy && trialRefreshPending) RefreshInventoryAfterTrial(); });
             if (!value && sourcesPending) BeginInvoke((MethodInvoker)LoadPendingSources);
         }
         // While a call runs the strip names it; idle, it shows the newest log
@@ -1408,21 +1423,24 @@ namespace ExitBoard
             ListView selected = selectedPool >= 0 && selectedPool < cards.Count ? cards[selectedPool].Members : null;
             bool selectedPoolItem = selected != null && selected.SelectedItems.Count > 0 && selected.SelectedItems[0].Tag != null;
             bool selectedAny = library != null && library.SelectedItems.Count > 0;
-            if (removeButton != null) removeButton.Enabled = !busy && selectedPoolItem;
-            if (testSelectedButton != null) testSelectedButton.Enabled = !busy && selectedAny;
-            if (qualitySelectedButton != null) qualitySelectedButton.Enabled = !busy && selectedAny;
-            if (testAllButton != null) testAllButton.Enabled = !busy && library != null && library.Items.Count > 0;
-            if (airportLatencyButton != null) airportLatencyButton.Enabled = CanQuickTest();
-            if (qualityAllButton != null) qualityAllButton.Enabled = !busy && library != null && library.Items.Count > 0;
-            // An explicit refresh is available even when all members have old results.
-            if (refreshPoolButton != null) refreshPoolButton.Enabled = !busy && draft.Count > 0;
-            if (resetButton != null) resetButton.Enabled = !busy && draftRevision.Length > 0;
-            if (addExitButton != null) addExitButton.Enabled = CanAddExit;
+            bool editable = !busy && !TrialBlocksPublish;
+            if (removeButton != null) removeButton.Enabled = editable && selectedPoolItem;
+            if (testSelectedButton != null) testSelectedButton.Enabled = editable && selectedAny;
+            if (qualitySelectedButton != null) qualitySelectedButton.Enabled = editable && selectedAny;
+            if (testAllButton != null) testAllButton.Enabled = editable && library != null && library.Items.Count > 0;
+            if (airportLatencyButton != null) airportLatencyButton.Enabled = !TrialBlocksPublish && CanQuickTest();
+            if (qualityAllButton != null) qualityAllButton.Enabled = editable && library != null && library.Items.Count > 0;
+            if (refreshPoolButton != null) refreshPoolButton.Enabled = editable && draft.Count > 0;
+            if (resetButton != null) resetButton.Enabled = editable && draftRevision.Length > 0;
+            if (addExitButton != null) addExitButton.Enabled = editable && CanAddExit;
             // Generation is the validation entry point: it must remain usable
             // for a saved but invalid draft so the backend can report its exact
             // errors. Applying remains behind the passed-validation gate.
-            if (emitButton != null) emitButton.Enabled = !busy && draftSaved && draftRevision.Length > 0;
-            if (applyButton != null) applyButton.Enabled = !busy && draftSaved && validationOk;
+            if (emitButton != null) emitButton.Enabled = editable && draftSaved && draftRevision.Length > 0;
+            if (applyButton != null) applyButton.Enabled = editable && draftSaved && validationOk;
+            if (trialConfirmButton != null) trialConfirmButton.Enabled = !busy && trial != null && trial.Phase == "pending" && TrialSecondsNow() > 0;
+            if (trialRollbackButton != null) trialRollbackButton.Enabled = !busy && trial != null
+                && (trial.Phase == "pending" || trial.Phase == "rollback_failed");
         }
         private string lastLogLine = "";
         private void AppendLog(string text)
@@ -1570,6 +1588,13 @@ namespace ExitBoard
             int airports = 0, endpoints = 0;
             foreach (object item in Safe.GetArray(data, "sources")) { Dictionary<string, object> source = item as Dictionary<string, object>; if (source != null && Safe.GetBool(source, "present")) airports++; }
             foreach (NodeInfo node in nodes.Values) if (node.Present) endpoints++;
+            if (Config.IsNewUi)
+            {
+                hasPublished = Safe.GetBool(data, "has_published");
+                // state already carries the fresh groups: adopt silently. A
+                // finished trial from an earlier window is logged, not kept as a bar.
+                if (data.ContainsKey("trial")) AdoptTrialState(ParseTrial(Safe.GetDict(data, "trial")), true);
+            }
             ApplyGroups(Safe.GetArray(data, "groups"), Safe.GetArray(data, "live").Length);
             IndexDraftSlots();
             ApplyStats(airports, endpoints);
@@ -2396,9 +2421,37 @@ namespace ExitBoard
         private void ApplyCandidate(object sender, EventArgs e)
         {
             if (busy || !draftSaved || !validationOk) return;
+            if (Config.IsNewUi && TrialBlocksPublish) return;
             string destination = Config.IsNewUi ? "新出口" : "运行池";
-            if (MessageBox.Show(this, "发布到" + destination + "？\r\n将重新校验 " + draft.Count.ToString(CultureInfo.InvariantCulture) + " 组节点，使用这些出口的现有连接可能中断。取消不会发布。", "确认发布", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.OK) return;
-            RunCommand("apply", new Dictionary<string, object> { { "confirm", true }, { "expected_revision", draftRevision } }, delegate(Dictionary<string, object> d) { AppendLog("已发布到" + destination); RunCommand("state", Empty(), HandleState, "正在刷新池状态"); }, ReloadTestState, "正在发布到" + destination);
+            // The first new-instance publish has no old configuration to fall
+            // back to, so it is an ordinary confirmed publish with no countdown.
+            bool timed = Config.IsNewUi && hasPublished;
+            string nodes = draft.Count.ToString(CultureInfo.InvariantCulture);
+            string question = "发布到" + destination + "？\r\n将重新校验 " + nodes + " 组节点，使用这些出口的现有连接可能中断。";
+            if (Config.IsNewUi) question += timed
+                ? "\r\n新出口会重启。请在 2 分钟内检查业务并点「保留本次发布」，否则自动回退。也可点「立即回退」。"
+                : "\r\n首次发布没有旧配置可回退，验证通过后将直接生效。";
+            else question += "取消不会发布。";
+            if (MessageBox.Show(this, question, "确认发布", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.OK) return;
+            Dictionary<string, object> payload = new Dictionary<string, object> { { "confirm", true }, { "expected_revision", draftRevision } };
+            if (timed) payload["trial_seconds"] = 120;
+            RunCommand("apply", payload, delegate(Dictionary<string, object> d) {
+                if (!Config.IsNewUi)
+                {
+                    AppendLog("已发布到" + destination);
+                    RunCommand("state", Empty(), HandleState, "正在刷新池状态");
+                    return;
+                }
+                Dictionary<string, object> next = Safe.GetDict(d, "trial");
+                if (timed) AdoptTrialReply(d);
+                else AppendLog("已发布到" + destination);
+                // Refresh inventory without letting a plain successful state reply
+                // overwrite the trial outcome we just received.
+                RunCommand("state", Empty(), delegate(Dictionary<string, object> state) {
+                    HandleState(state);
+                    if (!state.ContainsKey("trial") && next != null) AdoptTrial(next);
+                }, ReloadTestState, "正在刷新池状态");
+            }, ReloadTestState, "正在发布到" + destination);
         }
 
         private void OnClosing(object sender, FormClosingEventArgs e)
@@ -2428,6 +2481,19 @@ namespace ExitBoard
             }
             if (latencyBackend != null) {
                 e.Cancel = true; latencyClosePending = true; StopLatencyRound(); return;
+            }
+            // A pending trial lives in the backend and its rollback runs detached,
+            // so closing the window neither cancels nor confirms it. Tell the
+            // operator once instead of blocking the close.
+            if (Config.IsNewUi && trial != null && (trial.Phase == "preparing" || trial.Phase == "pending")) {
+                if (!trialCloseNoted) {
+                    trialCloseNoted = true;
+                    string note = trial.Phase == "pending"
+                        ? "试发布仍在计时，关闭窗口后照常回退；重开窗口可继续确认或回退。"
+                        : "发布正在上线，关闭窗口不会中止本次发布；请重开窗口查看计时并确认保留。";
+                    AppendLog(note);
+                    MessageBox.Show(this, note, Config.Title, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
             }
             latencyClosing = true; latencyGeneration++; latencyRound = false; latencyTimer.Stop();
         }

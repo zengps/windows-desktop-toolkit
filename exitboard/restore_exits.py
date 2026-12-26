@@ -38,6 +38,8 @@ def start_private():
     with pm._operation():
         if not pm.independent_runtime._home:
             raise ValueError("Not a private instance")
+        if pm._trial_active(pm._trial_record()):
+            raise pm._PoolBusy("Timed publication trial is still active")
         _, nodes, rows = pm._parse_candidate(pm.SCRIPT)
         pm.validate_exits(rows, pm.DEPTH, len(rows))
         cfg = yaml.safe_load(pm.RUNTIME.read_bytes())
@@ -72,6 +74,10 @@ def restore(*, logon, report, timeout=180):
     while pending:
         for name, legacy in list(pending.items()):
             try:
+                if logon and pm._trial_active(pm._trial_record()):
+                    guard = pm.resume_trial_guard()
+                    if not guard["ok"]:
+                        raise pm._PoolBusy("Private recovery not ready")
                 result = check(legacy=legacy)
                 if logon and result["state"] == "waiting":
                     start_private()

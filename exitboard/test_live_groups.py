@@ -117,7 +117,7 @@ class DesktopLiveGroups(unittest.TestCase):
         del proxies["exit-07"]
 
         reply = board.run_command("live-groups", {})
-        self.assertEqual(reply, {"ok": True, "groups": [
+        self.assertEqual(reply, {"ok": True, "trial": {"phase": "idle"}, "groups": [
             {"group": "exit-%02d" % n, "port": 38080 + n, "now": "A03" if n in (1, 8, 9, 10) else ""}
             for n in range(1, 11)]})
         self.new_get.assert_called_once()
@@ -159,7 +159,7 @@ class DesktopLiveGroups(unittest.TestCase):
             pm.LEGACY_SCRIPT.unlink()
             self.assertEqual(board.run_command("live-groups", {}), {"ok": True, "groups": []})
         pm.SCRIPT.write_text("not an exits table", encoding="utf-8")
-        self.assertEqual(board.run_command("live-groups", {}), {"ok": True, "groups": []})
+        self.assertEqual(board.run_command("live-groups", {})["groups"], [])
         self.old_get.assert_not_called()
         self.new_get.assert_not_called()
 
