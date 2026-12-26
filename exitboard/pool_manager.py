@@ -547,10 +547,9 @@ def _prepare_trial(seconds, backups, initial, candidate_hashes):
 
 
 def _check_trial_live(rows):
+    """A configured, owned listener is live; individual upstream health is not a publish gate."""
     groups = _readback(rows)
     _check_listener_ports(rows, active=True)
-    if any(group["now"] not in group["all"] for group in groups):
-        raise _PoolFailure("出口尚未选中有效成员")
     return groups
 
 
@@ -2100,10 +2099,10 @@ def apply_script(source, progress=None, expected_revision=None, expected_candida
         result = _ok(groups=groups, path=str(SCRIPT), revision=draft_revision())
         if trial is not None:
             if not watcher or watcher.poll() is not None:
-                raise _PoolFailure("保护进程已退出，拒绝保留试发布")
-            trial.update(phase="pending", deadline=time.time() + trial["seconds"], message="待确认保留")
-            _write_trial(trial)
-            result["trial"] = _trial_view(trial)
+                raise _PoolFailure("保护进程已退出，拒绝确认本次发布")
+            result["trial"] = _finish_trial(
+                trial, "confirmed", "新出口已启动，十组配置与业务端口回读通过；无需再次操作")
+            result["messages"] = ["新出口已发布并自动确认，无需再次操作"]
         return result
     except Exception as exc:
         if trial is not None:

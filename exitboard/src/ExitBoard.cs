@@ -1049,7 +1049,7 @@ namespace ExitBoard
                 right.Controls.Add(libraryBar);
                 tips.SetToolTip(search, "Ctrl+F 搜索；Esc 清空。可按标签、机场、地区、节点名或 IP 查找。");
                 tips.SetToolTip(emitButton, "校验并生成候选，不改变运行出口");
-                tips.SetToolTip(applyButton, "发布前需确认；已有发布时 2 分钟内不保留就自动回退");
+                tips.SetToolTip(applyButton, "发布前需确认；已有发布时点一次即可，成功后自动确认，失败自动回退");
             }
             // Text-dependent sizes are measured only now: a control takes the
             // form's font when it joins the form, and measuring earlier used the
@@ -1438,7 +1438,6 @@ namespace ExitBoard
             // errors. Applying remains behind the passed-validation gate.
             if (emitButton != null) emitButton.Enabled = editable && draftSaved && draftRevision.Length > 0;
             if (applyButton != null) applyButton.Enabled = editable && draftSaved && validationOk;
-            if (trialConfirmButton != null) trialConfirmButton.Enabled = !busy && trial != null && trial.Phase == "pending" && TrialSecondsNow() > 0;
             if (trialRollbackButton != null) trialRollbackButton.Enabled = !busy && trial != null
                 && (trial.Phase == "pending" || trial.Phase == "rollback_failed");
         }
@@ -2427,10 +2426,10 @@ namespace ExitBoard
             // back to, so it is an ordinary confirmed publish with no countdown.
             bool timed = Config.IsNewUi && hasPublished;
             string nodes = draft.Count.ToString(CultureInfo.InvariantCulture);
-            string question = "发布到" + destination + "？\r\n将重新校验 " + nodes + " 组节点，使用这些出口的现有连接可能中断。";
+            string question = "发布到" + destination + "？\r\n将重新校验 " + nodes + " 组节点，使用这些出口的现有连接可能短暂中断。";
             if (Config.IsNewUi) question += timed
-                ? "\r\n新出口会重启。请在 2 分钟内检查业务并点「保留本次发布」，否则自动回退。也可点「立即回退」。"
-                : "\r\n首次发布没有旧配置可回退，验证通过后将直接生效。";
+                ? "\r\n发布后自动核对新核心、十组配置和端口；成功即完成，失败由后台自动回退。"
+                : "\r\n首次发布没有旧配置可回退；验证通过后直接生效。";
             else question += "取消不会发布。";
             if (MessageBox.Show(this, question, "确认发布", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.OK) return;
             Dictionary<string, object> payload = new Dictionary<string, object> { { "confirm", true }, { "expected_revision", draftRevision } };
@@ -2489,8 +2488,8 @@ namespace ExitBoard
                 if (!trialCloseNoted) {
                     trialCloseNoted = true;
                     string note = trial.Phase == "pending"
-                        ? "试发布仍在计时，关闭窗口后照常回退；重开窗口可继续确认或回退。"
-                        : "发布正在上线，关闭窗口不会中止本次发布；请重开窗口查看计时并确认保留。";
+                        ? "旧版本的自动回退保护仍在计时；关闭窗口不影响保护。"
+                        : "发布正在上线，后台会自动核对并完成；重开窗口可查看结果。";
                     AppendLog(note);
                     MessageBox.Show(this, note, Config.Title, MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }

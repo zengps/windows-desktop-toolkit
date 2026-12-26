@@ -5,7 +5,6 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
-import time
 import unittest
 from unittest import mock
 import urllib.request
@@ -40,6 +39,7 @@ class TrialFixture(PrivateHome):
         self.stopped = self.stack.enter_context(mock.patch.object(self.rt, "stop", side_effect=self.stop_core))
         self.start = self.stack.enter_context(mock.patch.object(self.rt, "ensure_started", side_effect=self.start_core))
         self.live = "A01"
+        self.unavailable_groups = set()
         self.stack.enter_context(mock.patch.object(pm, "_pipe_request", side_effect=self.controller))
 
     @staticmethod
@@ -59,54 +59,58 @@ class TrialFixture(PrivateHome):
         return {"ok": True, "pid": self.pid}
 
     def controller(self, method, path):
-        self.assertEqual((method, path), ("GET", "/proxies"))
         if not self.pid:
             raise ConnectionError()
-        return 200, {"proxies": {"exit-%02d" % i: {"type": "URLTest", "all": [self.live], "now": self.live}
-                                 for i in range(1, 11)}}
+        if method == "PUT":
+            self.assertEqual(path, "/configs?force=true")
+            return 200, {}
+        self.assertEqual((method, path), ("GET", "/proxies"))
+        proxies = {}
+        for i in range(1, 11):
+            group = "exit-%02d" % i
+            row = {"type": "URLTest", "all": [self.live], "now": self.live, "alive": True}
+            if group in self.unavailable_groups:
+                row.update(now="", alive=False)
+            proxies[group] = row
+        return 200, {"proxies": proxies}
 
     def publish(self):
         result = pm.apply_script(self.candidate, trial_seconds=120)
         self.assertTrue(result["ok"], result.get("errors"))
         self.assertEqual(self.live, "B01")
-        self.assertEqual(result["trial"]["phase"], "pending")
+        self.assertEqual(result["trial"]["phase"], "confirmed")
+        self.assertEqual(result["messages"], ["新出口已发布并自动确认，无需再次操作"])
+        self.assertFalse(pm._trial_dir(result["trial"]["id"]).exists())
         return result["trial"]
 
-    def test_confirmation_keeps_new_and_stale_timer_cannot_undo_it(self):
+    def test_publish_is_confirmed_by_one_action_without_a_keep_button(self):
         trial = self.publish()
         new = self.pair()
-        result = board.run_command("trial-confirm", {"trial_id": trial["id"]})
-        self.assertTrue(result["ok"])
-        self.assertEqual(result["trial"]["phase"], "confirmed")
-        self.assertFalse(pm._trial_dir(trial["id"]).exists())
-        with mock.patch.object(time, "time", return_value=trial["deadline"] + 1):
-            self.assertFalse(pm.rollback_trial(trial["id"], automatic=True)["ok"])
+        second = board.run_command("trial-confirm", {"trial_id": trial["id"]})
+        self.assertFalse(second["ok"])
+        self.assertEqual(second["trial"]["phase"], "confirmed")
         self.assertEqual(self.pair(), new)
         self.assertEqual(self.live, "B01")
         self.assertNotIn("fixture-only", (pm._trial_root() / "events.jsonl").read_text(encoding="utf-8"))
 
-    def test_stale_clients_and_concurrent_writes_do_not_disarm_guard(self):
-        trial = self.publish()
-        self.assertFalse(pm.apply_script(self.candidate)["ok"])
-        self.assertFalse(pm.stop_backend()["ok"])
-        self.assertFalse(pm.confirm_trial("0" * 32)["ok"])
-        self.assertFalse(pm.rollback_trial(trial["id"], automatic=True)["ok"])
-        self.assertEqual(pm.trial_status()["trial"]["phase"], "pending")
-        result = board.run_command("trial-rollback", {"trial_id": trial["id"]})
-        self.assertTrue(result["ok"])
-        self.assertEqual(self.live, "A01")
-        self.assertEqual(self.pair(), self.old)
+    def test_completed_publish_leaves_no_active_write_and_next_publish_is_one_click(self):
+        self.publish()
+        self.assertEqual(pm.trial_status()["trial"]["phase"], "confirmed")
+        result = pm.apply_script(self.candidate, trial_seconds=120)
+        self.assertTrue(result["ok"], result.get("errors"))
+        self.assertEqual(result["trial"]["phase"], "confirmed")
+        self.assertEqual(self.live, "B01")
 
-    def test_expired_confirm_rolls_back_even_if_status_was_not_polled(self):
+    def test_unavailable_single_exit_does_not_cancel_a_complete_published_configuration(self):
+        self.unavailable_groups = {"exit-10"}
         trial = self.publish()
-        with mock.patch.object(time, "time", return_value=trial["deadline"]):
-            self.assertEqual(pm.trial_status()["trial"]["remaining"], 0)
-            self.assertEqual(self.live, "B01")
-            result = pm.confirm_trial(trial["id"])
-        self.assertFalse(result["ok"])
-        self.assertEqual(result["trial"]["phase"], "rolled_back")
-        self.assertEqual(self.live, "A01")
-        self.assertEqual(self.pair(), self.old)
+        self.assertEqual(trial["phase"], "confirmed")
+        self.assertEqual(self.live, "B01")
+        record = pm._trial_record()
+        self.assertIsNotNone(record)
+        assert record is not None
+        self.assertTrue(all(pm._file_hash(path) == record["new_hashes"][path.name]
+                            for path in (pm.SCRIPT, pm.RUNTIME)))
 
     def test_guard_must_be_armed_before_any_file_or_core_change(self):
         def unavailable(_):
@@ -132,43 +136,85 @@ class TrialFixture(PrivateHome):
         self.assertEqual(self.live, "A01")
         self.assertEqual(self.pair(), self.old)
 
-    def test_external_change_refuses_both_replacements(self):
-        trial = self.publish()
-        pm.RUNTIME.write_bytes(b"external: change")
-        new = self.pair()
-        result = pm.rollback_trial(trial["id"])
+    def test_external_change_mid_activation_never_replaces_the_external_file(self):
+        original_check = pm._check_trial_live
+        calls = 0
+        def external_change(rows):
+            nonlocal calls
+            calls += 1
+            if calls == 1:
+                return original_check(rows)
+            pm.RUNTIME.write_bytes(b"external: change")
+            raise pm._PoolFailure("fixture-only")
+        with mock.patch.object(pm, "_check_trial_live", side_effect=external_change):
+            result = pm.apply_script(self.candidate, trial_seconds=120)
         self.assertFalse(result["ok"])
         self.assertEqual(result["trial"]["phase"], "conflict")
-        self.assertEqual(self.pair(), new)
-        self.assertTrue((pm._trial_dir(trial["id"]) / "runtime.yaml.bak").exists())
+        self.assertEqual(pm.RUNTIME.read_bytes(), b"external: change")
+        self.assertNotEqual(pm.SCRIPT.read_bytes(), self.old[0])
+        trial_dir = pm._trial_dir(result["trial"]["id"])
+        self.assertTrue((trial_dir / "runtime.yaml.bak").is_file())
         self.assertEqual(self.live, "B01")
 
     def test_corrupt_second_backup_does_not_partially_restore_first(self):
-        trial = self.publish()
-        new = self.pair()
-        (pm._trial_dir(trial["id"]) / "runtime.yaml.bak").write_bytes(b"wrong")
-        self.assertFalse(pm.rollback_trial(trial["id"])["ok"])
-        self.assertEqual(self.pair(), new)
-        self.assertEqual(self.live, "B01")
-
-    def test_retry_after_rollback_failure_preserves_both_backups(self):
-        trial = self.publish()
-        self.start.side_effect = ConnectionError()
-        failed = pm.rollback_trial(trial["id"])
+        original_check = pm._check_trial_live
+        calls = 0
+        def fail_new_and_old_once(rows):
+            nonlocal calls
+            calls += 1
+            if calls in (2, 3):
+                raise pm._PoolFailure("fixture-only")
+            return original_check(rows)
+        with mock.patch.object(pm, "_check_trial_live", side_effect=fail_new_and_old_once):
+            failed = pm.apply_script(self.candidate, trial_seconds=120)
+        trial_id = failed["trial"]["id"]
+        trial_dir = pm._trial_dir(trial_id)
+        before = self.pair()
         self.assertEqual(failed["trial"]["phase"], "rollback_failed")
-        self.assertFalse(pm.confirm_trial(trial["id"])["ok"])
-        self.assertEqual(len(list(pm._trial_dir(trial["id"]).glob("*.bak"))), 2)
-        self.start.side_effect = self.start_core
-        self.assertTrue(pm.rollback_trial(trial["id"], automatic=True)["ok"])
-        self.assertEqual(self.pair(), self.old)
+        (trial_dir / "runtime.yaml.bak").write_bytes(b"wrong")
+        rejected = pm.rollback_trial(trial_id)
+        self.assertFalse(rejected["ok"])
+        self.assertEqual(rejected["trial"]["phase"], "rollback_failed")
+        self.assertEqual(self.pair(), before)
         self.assertEqual(self.live, "A01")
 
-    def test_wrong_running_members_keep_timer_armed(self):
-        trial = self.publish()
-        self.live = "C01"
-        self.assertFalse(pm.confirm_trial(trial["id"])["ok"])
-        self.assertEqual(pm.trial_status()["trial"]["phase"], "pending")
-        self.assertTrue(pm.resume_trial_guard()["ok"])
+    def test_retry_after_rollback_failure_preserves_both_backups(self):
+        original_check = pm._check_trial_live
+        calls = 0
+        def fail_new_and_old_once(rows):
+            nonlocal calls
+            calls += 1
+            if calls in (2, 3):
+                raise pm._PoolFailure("fixture-only")
+            return original_check(rows)
+        with mock.patch.object(pm, "_check_trial_live", side_effect=fail_new_and_old_once):
+            failed = pm.apply_script(self.candidate, trial_seconds=120)
+        self.assertFalse(failed["ok"])
+        self.assertEqual(failed["trial"]["phase"], "rollback_failed")
+        trial_id = failed["trial"]["id"]
+        trial_dir = pm._trial_dir(trial_id)
+        self.assertEqual(len(list(trial_dir.glob("*.bak"))), 2)
+        self.assertEqual(self.pair(), self.old)
+        recovered = pm.rollback_trial(trial_id)
+        self.assertTrue(recovered["ok"])
+        self.assertEqual(recovered["trial"]["phase"], "rolled_back")
+        self.assertFalse(trial_dir.exists())
+        self.assertEqual(self.pair(), self.old)
+
+    def test_group_membership_mismatch_still_rolls_back(self):
+        def wrong_candidate(method, path, *_args, **_kwargs):
+            if method == "PUT":
+                return self.controller(method, path)
+            if pm.SCRIPT.read_bytes() != self.old[0]:
+                reply = self.controller(method, path)[1]
+                reply["proxies"]["exit-10"]["all"] = ["WRONG"]
+                return 200, reply
+            return self.controller(method, path)
+        with mock.patch.object(pm, "_pipe_request", side_effect=wrong_candidate):
+            result = pm.apply_script(self.candidate, trial_seconds=120)
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["trial"]["phase"], "rolled_back")
+        self.assertEqual(self.pair(), self.old)
         self.assertEqual(self.live, "A01")
 
     def test_first_publication_and_invalid_time_never_silently_drop_protection(self):
@@ -215,34 +261,41 @@ class TrialSmoke(PrivateHome):
         first = pm.apply_script(rt.DATA / "A01.js")
         self.assertTrue(first["ok"], first.get("errors"))
         check(b"A01")
-        initial = rt._recorded_pid()
-        # Shorten the isolated test clock only; the actual watcher and core
-        # run outside this short-lived publisher and use real wall time.
-        program = '''import pool_manager as pm, sys, time
-pm.DELAY_URL = sys.argv[1]
-with pm._operation():
-    result = pm.apply_script(pm.VERGE / 'B01.js', trial_seconds=30)
-    assert result['ok'], result.get('errors')
-    record = pm._trial_record()
-    record['deadline'] = time.time() + 3
-    pm._write_trial(record)
-'''
-        subprocess.run([sys.executable, "-c", program, pm.DELAY_URL], cwd=Path(pm.__file__).parent,
-                       check=True, timeout=25)
-        record = pm._trial_record()
-        assert record is not None
-        guard = psutil.Process(record["watcher_pid"])
-        self.assertNotEqual(initial, rt._recorded_pid())
-        check(b"B01")
-        guard.wait(timeout=25)
-        self.assertEqual(pm.trial_status()["trial"]["phase"], "rolled_back")
-        check(b"A01")
+        # A successful apply automatically confirms after full config and all
+        # business listeners are read back; no second UI action is required.
         result = pm.apply_script(rt.DATA / "B01.js", trial_seconds=120)
         self.assertTrue(result["ok"], result.get("errors"))
-        record = pm._trial_record()
-        assert record is not None
-        guard = psutil.Process(record["watcher_pid"])
-        self.assertTrue(pm.confirm_trial(result["trial"]["id"])["ok"])
-        guard.wait(timeout=5)
+        self.assertEqual(result["trial"]["phase"], "confirmed")
         check(b"B01")
+        trial_id = result["trial"]["id"]
+        record = pm._trial_record()
+        self.assertIsNotNone(record)
+        assert record is not None
+        guard_pid = record["watcher_pid"]
+        self.assertTrue(guard_pid)
+        try:
+            psutil.Process(guard_pid).wait(timeout=10)
+        except psutil.NoSuchProcess:
+            pass
+        self.assertEqual(pm.trial_status()["trial"]["phase"], "confirmed")
+        self.assertFalse(pm._trial_dir(trial_id).exists())
+
+        # If the publishing process exits while both new files are installed,
+        # the already-running watchdog restores the last good live pair.
+        crashed = """import os, sys\nimport pool_manager as pm\nfrom pathlib import Path\nreal = pm._replace_across_volumes\ndef replace(source, target, expected=None):\n    result = real(source, target, expected)\n    if Path(target) == pm.RUNTIME:\n        os._exit(86)\n    return result\npm._replace_across_volumes = replace\npm.apply_script(pm.VERGE / 'B01.js', trial_seconds=120)\n"""
+        child = subprocess.run([sys.executable, "-c", crashed], cwd=Path(pm.__file__).parent,
+                               env={**os.environ, "EXITBOARD_HOME": str(rt.DATA)}, timeout=20)
+        self.assertEqual(child.returncode, 86)
+        recovery = pm._trial_record()
+        self.assertIsNotNone(recovery)
+        assert recovery is not None
+        recovery_id, guard_pid = recovery["id"], recovery.get("watcher_pid")
+        self.assertTrue(guard_pid)
+        try:
+            psutil.Process(guard_pid).wait(timeout=30)
+        except psutil.NoSuchProcess:
+            pass
+        self.assertEqual(pm.trial_status()["trial"]["phase"], "rolled_back")
+        check(b"A01")
+        self.assertFalse(pm._trial_dir(recovery_id).exists())
         self.assertEqual(rt.listening_ports(), set(range(controller, controller + 11)))

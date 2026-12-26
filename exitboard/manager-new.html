@@ -40,7 +40,7 @@ progress.quota-meter::-webkit-progress-bar{background:var(--line)}progress.quota
 <span id="busyText" role="status"></span><button id="refresh">刷新</button>
 </header>
 <main>
-<section id="trialPanel" class="trial-panel" hidden aria-label="试发布保护"><div class="trial-main"><strong id="trialTitle">试发布</strong><span id="trialMessage" class="trial-message" role="status"></span><strong id="trialCountdown" class="trial-count" hidden></strong></div><div id="trialActions" class="trial-actions" role="group" aria-label="试发布操作" hidden><button id="trialConfirm" class="primary" data-label="保留本次发布">保留本次发布</button><button id="trialRollback" class="danger" data-label="立即回退">立即回退</button></div></section>
+<section id="trialPanel" class="trial-panel" hidden aria-label="发布状态"><div class="trial-main"><strong id="trialTitle">发布</strong><span id="trialMessage" class="trial-message" role="status"></span><strong id="trialCountdown" class="trial-count" hidden></strong></div><div id="trialActions" class="trial-actions" role="group" aria-label="回退保护操作" hidden><button id="trialRollback" class="danger" data-label="立即回退">立即回退</button></div></section>
 <section id="manageView">
 <div class="summary">
 <div class="metric"><strong id="sourceCount">-</strong><span>当前机场</span></div>
@@ -89,7 +89,7 @@ progress.quota-meter::-webkit-progress-bar{background:var(--line)}progress.quota
 <details class="panel log-panel" id="logPanel"><summary>操作记录 <span id="logCount">0</span></summary><ol id="log" aria-live="polite"></ol></details>
 </main>
 <footer class="actions" id="actionBar">
-<div><strong id="saveState">状态未读取</strong><div class="hint">草稿每次改动后自动保存。发布只会更新 ExitBoard-New 私有后台；已有发布时，需在 2 分钟内确认保留，否则自动回退，可能短暂断连。</div></div>
+<div><strong id="saveState">状态未读取</strong><div class="hint">草稿每次改动后自动保存。发布只会更新 ExitBoard-New 私有后台；点击发布后自动核对核心、十组配置与端口，成功即完成；失败由后台自动回退，连接可能短暂中断。</div></div>
 <div class="action-buttons"><div class="action-group" role="group" aria-label="草稿操作"><button id="retrySave" hidden>重试保存</button><button id="reset" data-label="放弃草稿">放弃草稿</button></div><div class="action-group" role="group" aria-label="发布操作"><button id="emit" data-label="生成候选">生成候选</button><button id="apply" class="danger" data-label="发布到 ExitBoard-New">发布到 ExitBoard-New</button></div></div>
 </footer>
 <div id="toast" role="status" hidden></div>
@@ -170,7 +170,7 @@ function applyTrial(view){
   scheduleRefreshTrial();
   // A state change here is worth one log line, not a repeating toast.
   if(oldId&&oldId===view.id&&oldPhase!==phase){
-    if(phase==='confirmed')notify('已确认保留本次发布。','good');
+    if(phase==='confirmed')notify('新出口发布成功。','good');
     else if(phase==='rolled_back')notify('已回退到旧配置。','warn');
     else if(phase==='rollback_failed')notify('回退未确认，可重试立即回退。','bad');
     else if(phase==='conflict')notify('运行文件被其他操作修改，未覆盖。','bad');
@@ -180,11 +180,11 @@ function trialStatusMessage(view){
   const phase=view.phase;
   if(phase==='pending'){
     const left=trialLeft();
-    if(left>0)return '未确认将在倒计时结束后自动回退，期间可能短暂断连。';
-    return '倒计时结束，正在向后端确认回退结果…';
+    if(left>0)return '这是旧版本遗留的回退计时；后台会自动回退或可立即回退。新版本发布成功后自动完成，无需再次确认。';
+    return '旧版本回退保护已到期，正在读取自动回退结果…';
   }
   if(phase==='preparing')return '正在校验并启动新配置，回退计时尚未开始…';
-  if(phase==='confirmed')return safeMessage(view.message||'已确认保留本次发布。');
+  if(phase==='confirmed')return safeMessage(view.message||'新出口已发布并自动确认，无需再次操作。');
   if(phase==='rolled_back')return safeMessage(view.message||'已回退到旧配置。');
   if(phase==='rollback_failed')return safeMessage(view.message||'回退未确认，可重试立即回退。');
   if(phase==='conflict')return safeMessage(view.message||'运行文件被其他操作修改，未覆盖。');
@@ -195,16 +195,15 @@ function renderTrial(){
   if(!view||view.phase==='idle'){panel.hidden=true;shutdownTrial();return;}
   panel.hidden=false;panel.className='trial-panel '+view.phase;
   const phase=view.phase,left=Math.max(0,trialLeft());
-  text('trialTitle',phase==='pending'?(left>0?'试发布待确认':'试发布超时'):phase==='preparing'?'试发布准备中':phase==='confirmed'?'试发布已保留':phase==='rolled_back'?'试发布已回退':phase==='rollback_failed'?'回退未确认':'试发布冲突');
+  text('trialTitle',phase==='pending'?(left>0?'旧版本回退保护':'旧版本回退结果核验'):phase==='preparing'?'新出口发布中':phase==='confirmed'?'发布成功，已自动确认':phase==='rolled_back'?'已回退旧配置':phase==='rollback_failed'?'回退未确认':'文件冲突，已保护原配置');
   const pending=(trial.verifying||trial.poll)?'正向后端确认回退结果，请稍候…':trialStatusMessage(view);
   const message=trial.notice||(phase==='pending'&&left<=0?pending:trialStatusMessage(view));
   text('trialMessage',message);
   const count=$('trialCountdown');
   count.hidden=phase!=='pending';if(!count.hidden)text('trialCountdown','剩余 '+String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0'));
-  const confirmable=phase==='pending'&&left>0,rollbackable=phase==='pending'||phase==='rollback_failed';
-  $('trialConfirm').hidden=!confirmable;$('trialConfirm').disabled=model.busy||!confirmable;$('trialConfirm').title=confirmable?'':'已超过确认时限，不能确认';
-  $('trialRollback').disabled=model.busy||!rollbackable;$('trialRollback').title='';
-  $('trialActions').hidden=!confirmable&&!rollbackable;
+  const rollbackable=phase==='pending'||phase==='rollback_failed';
+  $('trialRollback').disabled=model.busy||!rollbackable;$('trialRollback').title='旧版本回退保护不要求再次确认；只有需要回到旧出口时才用此按钮。';
+  $('trialActions').hidden=!rollbackable;
 }
 function scheduleRefreshTrial(){
   if(trial.poll||trial.verifying||!trialActive()||document.hidden)return;
@@ -334,7 +333,6 @@ function updateControls(){
   const blocked={reset:!ready||(!modified&&!stored)||trialBusy,test:!ready||!model.selected.size||trialBusy,quality:!ready||!model.selected.size||trialBusy,
     emit:!ready||modified||v.errors.length>0||trialBusy,apply:!ready||modified||v.errors.length>0||trialBusy,
     selectVisible:!ready,clearSelected:!model.selected.size,probeAll:!model.overview?.rows.some(r=>r.listening)||trialBusy,sync:!ready||modified||trialBusy,addExit:!ready||modified||trialBusy,
-    trialConfirm:!trialView||trialView.phase!=='pending'||trialLeft()<=0,
     trialRollback:!trialView||!(trialView.phase==='pending'||trialView.phase==='rollback_failed')};
   $('retrySave').hidden=!modified||model.busyId==='autosave';
   blocked.prevPage=pageNo===0;blocked.nextPage=pageNo+1>=libraryPages;
@@ -350,9 +348,8 @@ function updateControls(){
   // owes a button press: say so, or the state reads as a normal pending edit.
   text('dirtyBadge',modified?(model.busyId==='autosave'?'正在保存':'自动保存未完成'):stored?'已保存，未发布':'与运行池一致');
   $('dirtyBadge').className='badge '+(modified?'warn':stored?'good':'muted');
-  text('saveState',modified?'草稿尚未保存':trialActive()?'试发布进行中，请先确认保留或回退':stored?'草稿已保存，'+(v.errors.length?'请先处理校验错误':'可以生成候选或发布'):'与运行池一致');
-  $('emit').title=$('apply').title=modified?'草稿尚未成功保存':v.errors.length?'请先处理草稿校验错误, 再生成候选或应用':trialActive()?'请先确认或回退进行中的试发布':'';
-  if(ready&&stored&&!v.errors.length&&!trialActive()&&model.state.has_published===true)$('apply').title='已有发布：发布后需在 120 秒内确认保留，否则自动回退，可能短暂断连。';
+  text('saveState',modified?'草稿尚未保存':trialActive()?'旧版本回退保护处理中，请等待完成或立即回退':stored?'草稿已保存，'+(v.errors.length?'请先处理校验错误':'可以生成候选或发布'):'与运行池一致');
+  $('emit').title=$('apply').title=modified?'草稿尚未成功保存':v.errors.length?'请先处理草稿校验错误, 再生成候选或应用':trialActive()?'旧版本回退保护正在处理':'';
   renderTrial();
 }
 // Airport names come from subscriptions, so they stay display-only strings.
@@ -511,7 +508,7 @@ async function loadSourceList(){
 }
 async function refreshSource(sourceId){
   if(!sourceId)return;
-  if(trialActive()){notify('试发布进行中，请先确认保留或立即回退。','warn');return;}
+  if(trialActive()){notify('旧版本回退保护正在处理，请等待完成或立即回退。','warn');return;}
   await run('sourceRefresh','刷新订阅',async()=>{
     let result;
     try{result=await request('/api/sources/refresh',{id:sourceId});}
@@ -627,7 +624,7 @@ function renderOverview(){
   $('overviewRows').replaceChildren(fragment);updateControls();
   if(wrap)wrap.scrollTop=keepTop;
 }
-async function probe(port,id){if(trialActive()){notify('试发布进行中，请先确认保留或立即回退。','warn');return;}await run(id,'实测 IP',async()=>{const result=await request('/api/probe',{port:port==='all'?'all':Number(port)});await loadOverview();if(rows(result.skipped).length)notify('另一个检测正在进行, 端口 '+result.skipped.join(', ')+' 这次没有测, 稍后再测。','warn');else notify(port==='all'?'全部端口 IP 检测完成':'端口 '+port+' IP 检测完成');});}
+async function probe(port,id){if(trialActive()){notify('旧版本回退保护正在处理，请等待完成或立即回退。','warn');return;}await run(id,'实测 IP',async()=>{const result=await request('/api/probe',{port:port==='all'?'all':Number(port)});await loadOverview();if(rows(result.skipped).length)notify('另一个检测正在进行, 端口 '+result.skipped.join(', ')+' 这次没有测, 稍后再测。','warn');else notify(port==='all'?'全部端口 IP 检测完成':'端口 '+port+' IP 检测完成');});}
 $('overviewRows').onclick=event=>{const b=event.target.closest('button[data-port]');if(b&&!b.disabled)probe(b.dataset.port,'');};
 $('probeAll').onclick=()=>probe('all','probeAll');
 // A trial left open in another tab still runs; the event only re-reads state.
@@ -661,7 +658,7 @@ async function submitSource(event){
   event.preventDefault();
   const url=$('sourceUrl').value.trim(),name=$('sourceName').value.trim();
   if(!url||model.busy)return;
-  if(trialActive()){notify('试发布进行中，请先确认保留或立即回退。','warn');return;}
+  if(trialActive()){notify('旧版本回退保护正在处理，请等待完成或立即回退。','warn');return;}
   try{if(!['http:','https:'].includes(new URL(url).protocol))throw new Error();}
   catch{const msg='请输入完整的 HTTP 或 HTTPS 订阅链接。';text('sourceError',msg);$('sourceError').hidden=false;return;}
   $('sourceUrl').value='';
@@ -690,13 +687,6 @@ function testNodes(quality){
 }
 $('test').onclick=()=>testNodes(false);$('quality').onclick=()=>testNodes(true);
 $('emit').onclick=()=>{if(model.busy||dirty()||trialActive())return;run('emit','生成候选',async()=>{await request('/api/manage/emit',{expected_revision:model.revision});await loadManage();notify('候选已生成并验证，尚未发布到 ExitBoard-New。');});};
-$('trialConfirm').onclick=()=>{
-  if(model.busy)return;
-  const view=trial.view;
-  if(!view||view.phase!=='pending'||trialLeft()<=0)return;
-  if(!confirm('确认保留本次新出口发布？\n\n只停止自动回退，不会改动已发布的节点。')){notify('已取消确认，倒计时继续。','warn');return;}
-  trialAction('trialConfirm','确认保留','/api/manage/trial-confirm');
-};
 $('trialRollback').onclick=()=>{
   if(model.busy)return;
   const view=trial.view;
@@ -708,8 +698,10 @@ $('apply').onclick=()=>{
   if(model.busy||dirty()||validate().errors.length||trialActive()||!model.state)return;
   const trialPublish=model.state.has_published===true;
   if(typeof model.state.has_published!=='boolean'){notify('请先重启管理网页服务，再使用带保护的发布。','bad');return;}
-  const warning=trialPublish?'新出口会重启，连接可能短暂中断。请在 2 分钟内检查业务并点「保留本次发布」，否则自动回退。':'首次发布没有旧配置可回退，验证通过后将直接生效。';
+  const warning=trialPublish?'新出口会重启，连接可能短暂中断。后端自动核对核心、十组配置和端口；通过即完成发布，启动或回读失败则自动恢复旧配置。':'首次发布没有旧配置可回退，验证通过后将直接生效。';
   if(!confirm('将已保存的草稿发布到新出口（'+exitScope()+'）？\n\n'+warning+'\n\n旧版 Clash 出口不变。'))return;
+  // The private watchdog protects the restart but auto-confirms on a successful
+  // structural readback. This payload never requires a second operator action.
   const payload={confirm:true,expected_revision:model.revision,...(trialPublish?{trial_seconds:TRIAL_DEFAULT_SECONDS}:{})};
   run('apply','发布到 ExitBoard-New',async()=>{
     let result;
@@ -722,7 +714,8 @@ $('apply').onclick=()=>{
     const incoming=trialOf(result);
     if(incoming)applyTrial(incoming);
     await syncAfterTrialChange(true);
-    if(trial.view?.phase==='preparing')notify('已提交到 ExitBoard-New，正在启动试发布保护。','warn');
+    if(trial.view?.phase==='preparing')notify('正在发布到新出口，后台自动核验中。','warn');
+    else if(trial.view?.phase==='confirmed')notify('新出口已发布并验证成功，无需再次操作。');
     else if(!trialPublish)notify('已发布到新出口。可切换运行概览核对当前节点。');
   });
 };

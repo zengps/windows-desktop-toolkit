@@ -203,7 +203,7 @@ namespace ExitBoard
         private TrialState trial = new TrialState();
         private Panel trialBar;
         private Label trialHead, trialDetail;
-        private Button trialConfirmButton, trialRollbackButton;
+        private Button trialRollbackButton;
         private bool hasPublished, trialCloseNoted, trialRefreshPending;
         // A finished trial found in state when the window opens is old news:
         // log it, don't keep its bar on screen until the next publish.
@@ -276,7 +276,7 @@ namespace ExitBoard
             if (trial.Phase == "pending")
             {
                 trialRefreshPending = false;
-                AppendLog("试发布等待确认，剩余 " + trial.Remaining.ToString(CultureInfo.InvariantCulture) + " 秒；超时自动回退。");
+                AppendLog("检测到旧版本回退计时；后台到期会自动回退，无需额外确认。");
             }
             else if (trial.Phase == "idle" && !quiet && (previous == "preparing" || previous == "pending"))
             {
@@ -286,7 +286,7 @@ namespace ExitBoard
                 RefreshInventoryAfterTrial();
             }
             else if (trial.Phase == "preparing") AppendLog("试发布正在上线，稍候显示计时。");
-            else if (trial.Phase == "confirmed") { AppendLog("已保留本次发布"); trialCloseNoted = false; }
+            else if (trial.Phase == "confirmed") { AppendLog("新出口已发布并自动完成核验"); trialCloseNoted = false; }
             else if (trial.Phase == "rolled_back")
             {
                 AppendLog("已回退到旧出口（" + (trial.Message.Length > 0 ? trial.Message : "恢复旧配置") + "）");
@@ -356,24 +356,15 @@ namespace ExitBoard
             text.RowStyles.Add(new RowStyle(SizeType.Percent, 45));
             text.Controls.Add(trialHead, 0, 0); text.Controls.Add(trialDetail, 0, 1);
             trialRollbackButton = MakeButton("立即回退", delegate { TrialRollback(); });
-            trialConfirmButton = MakeButton("保留本次发布", delegate { TrialConfirm(); });
-            MakePrimary(trialConfirmButton);
-            // MakePrimary leaves light ink when disabled; once the countdown ends
-            // the button must still read as "unavailable", not vanish.
-            trialConfirmButton.EnabledChanged += delegate { trialConfirmButton.ForeColor = trialConfirmButton.Enabled ? Surface : Muted; };
-            foreach (Button b in new Button[] { trialRollbackButton, trialConfirmButton })
-            {
-                b.AutoSize = false; b.Font = poolActionFont;
-                b.Height = barHeight - bar.Padding.Vertical - Px(6);
-                b.Margin = new Padding(Px(6), Px(3), 0, Px(3));
-                // The retry label is longer than the first one; reserve for both.
-                b.Width = TextRenderer.MeasureText("保留本次发布", b.Font, Size.Empty, TextFormatFlags.SingleLine).Width + Px(30);
-            }
+            trialRollbackButton.AutoSize = false; trialRollbackButton.Font = poolActionFont;
+            trialRollbackButton.Height = barHeight - bar.Padding.Vertical - Px(6);
+            trialRollbackButton.Margin = new Padding(Px(6), Px(3), 0, Px(3));
+            trialRollbackButton.Width = TextRenderer.MeasureText("重试回退", trialRollbackButton.Font,
+                Size.Empty, TextFormatFlags.SingleLine).Width + Px(30);
             FlowLayoutPanel actions = new FlowLayoutPanel { Dock = DockStyle.Right, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
                 FlowDirection = FlowDirection.LeftToRight, WrapContents = false, BackColor = Color.Transparent, Margin = Padding.Empty };
-            actions.Controls.Add(trialRollbackButton); actions.Controls.Add(trialConfirmButton);
+            actions.Controls.Add(trialRollbackButton);
             bar.Controls.Add(text); bar.Controls.Add(actions);
-            tips.SetToolTip(trialConfirmButton, "保留本次试发布；超过确认时限后不能再保留，会自动回退。");
             tips.SetToolTip(trialRollbackButton, "立即恢复旧配置并回读旧出口。");
             return bar;
         }
@@ -392,19 +383,19 @@ namespace ExitBoard
             {
                 case "preparing":
                     trialBar.BackColor = Ink.WarnBack; trialHead.ForeColor = TextColor;
-                    trialHead.Text = "试发布正在上线";
-                    trialDetail.Text = message.Length > 0 ? message : "稍候显示确认计时；超时未保留会自动回退。";
+                    trialHead.Text = "新出口正在发布";
+                    trialDetail.Text = message.Length > 0 ? message : "正在核对配置与端口；成功即完成，无需二次确认。";
                     break;
                 case "pending":
                     trialBar.BackColor = Ink.WarnBack; trialHead.ForeColor = Warn;
                     int left = TrialSecondsNow();
-                    trialHead.Text = "试发布待确认 · 剩余 " + TrialClock(left);
-                    trialDetail.Text = left > 0 ? TrialCountdownDetail() : "倒计时已结束，正在自动回退并读取结果…";
+                    trialHead.Text = "旧版本回退保护 · 剩余 " + TrialClock(left);
+                    trialDetail.Text = left > 0 ? TrialCountdownDetail() : "旧版本回退时限已结束，正在读取自动回退结果…";
                     break;
                 case "confirmed":
                     trialBar.BackColor = Ink.GoodBack; trialHead.ForeColor = Good;
-                    trialHead.Text = "已保留本次发布";
-                    trialDetail.Text = message.Length > 0 ? message : "不会自动回退。";
+                    trialHead.Text = "发布成功";
+                    trialDetail.Text = message.Length > 0 ? message : "新出口已自动确认，无需再次操作。";
                     break;
                 case "rolled_back":
                     trialBar.BackColor = Ink.BadBack; trialHead.ForeColor = Bad;
@@ -422,27 +413,13 @@ namespace ExitBoard
                     trialDetail.Text = message.Length > 0 ? message : "运行文件在试发布期间被其他操作修改；旧配置回滚副本仍保留。";
                     break;
             }
-            trialConfirmButton.Visible = t.Phase == "pending";
             trialRollbackButton.Visible = t.Phase == "pending" || t.Phase == "rollback_failed";
             trialRollbackButton.Text = t.Phase == "rollback_failed" ? "重试回退" : "立即回退";
             tips.SetToolTip(trialDetail, trialDetail.Text ?? "");
         }
         private static string TrialCountdownDetail()
         {
-            return "请检查业务是否正常。未确认会自动回退，关闭窗口不影响计时。";
-        }
-        private void TrialConfirm()
-        {
-            if (busy || trial == null || trial.Phase != "pending" || TrialSecondsNow() <= 0) return;
-            string id = trial.Id;
-            trialConfirmButton.Enabled = false;
-            RunCommand("trial-confirm", new Dictionary<string, object> { { "trial_id", id } }, delegate(Dictionary<string, object> d) {
-                AdoptTrialReply(d);
-                if (trial.Phase == "confirmed") RunCommand("state", Empty(), HandleState, ReloadTestState, "正在核对发布结果");
-            }, TrialRecheckLater, "正在保留本次发布", delegate(Dictionary<string, object> data) {
-                // A refusal carries the trial state (expired, already rolled back, changed files).
-                AdoptTrialReply(data);
-            });
+            return "这是旧版本遗留的回退计时；新版本发布成功后会自动确认，无需二次操作。";
         }
         private void TrialRollback()
         {
@@ -513,15 +490,13 @@ namespace ExitBoard
             if (shown != lastTrialTick)
             {
                 lastTrialTick = shown;
-                trialHead.Text = "试发布待确认 · 剩余 " + shown;
+                trialHead.Text = "旧版本回退保护 · 剩余 " + shown;
                 trialDetail.Text = left > 0 ? TrialCountdownDetail() : "倒计时已结束，正在自动回退并读取结果…";
                 tips.SetToolTip(trialDetail, trialDetail.Text ?? "");
                 // The countdown just ran out: ask the backend for the final state
                 // now instead of waiting for the next quiet resync.
                 if (left == 0) trialCheckDue = DateTime.MinValue;
             }
-            if (trialConfirmButton != null && trialConfirmButton.Enabled != (!busy && left > 0))
-                trialConfirmButton.Enabled = !busy && left > 0;
         }
     }
 }
