@@ -295,8 +295,18 @@ class _PoolFailure(RuntimeError):
     """An emit/apply failure reason assembled here, never from a proxy definition."""
 
 
+class _CoreReloadFailure(_PoolFailure):
+    """Safe reload status plus whether the running core may have changed."""
+
+    def __init__(self, message, *, may_have_applied):
+        super().__init__(message)
+        self.may_have_applied = may_have_applied
+
+
 def _shown(exc):
     """What an emit/apply failure may tell the operator: our own reasons, else the type."""
+    if isinstance(exc, independent_runtime._ControllerHTTPError):
+        return "独立控制端 HTTP %d" % exc.status
     return clean(str(exc) if isinstance(exc, (_PoolBusy, _PoolFailure)) else type(exc).__name__)
 
 
@@ -1700,8 +1710,26 @@ def _replace_across_volumes(source, target, expected=None):
 
 
 def _reload(path):
-    if not independent_runtime.ensure_started().get("started"):
+    try:
+        started = independent_runtime.ensure_started()
+    except independent_runtime._ControllerHTTPError as exc:
+        raise _CoreReloadFailure("独立核心健康检查失败 (HTTP %d)，候选未送出" % exc.status,
+                                 may_have_applied=False) from None
+    except Exception as exc:
+        raise _CoreReloadFailure("独立核心未就绪，候选未送出 (%s)" % type(exc).__name__,
+                                 may_have_applied=False) from None
+    if started.get("started"):
+        return
+    try:
         _pipe_request("PUT", "/configs?force=true", {"path": str(path)})
+    except independent_runtime._ControllerHTTPError as exc:
+        raise _CoreReloadFailure("独立核心拒绝配置重载 (HTTP %d)" % exc.status,
+                                 may_have_applied=False) from None
+    except Exception as exc:
+        # A lost or malformed success response can happen after mihomo loaded
+        # the file. The caller must treat this as an ambiguous live state.
+        raise _CoreReloadFailure("独立核心重载结果未确认 (%s)" % type(exc).__name__,
+                                 may_have_applied=True) from None
 
 
 def _core_t_detail(tested, secrets):
@@ -1727,6 +1755,8 @@ def apply_script(source, progress=None, expected_revision=None, expected_candida
     backups = {}
     keep_backups = False
     secrets = []
+    previous_rows = []
+    reload_outcome = "not-requested"
     try:
         _check_revision(expected_revision)
         independent_runtime.ensure_layout()
@@ -1734,6 +1764,12 @@ def apply_script(source, progress=None, expected_revision=None, expected_candida
         independent_runtime.ensure_runtime()
         revision = draft_revision()
         initial = {path: _file_hash(path) for path in (SCRIPT, RUNTIME)}
+        if initial[SCRIPT] != "absent":
+            try:
+                previous_rows = parse_exits(SCRIPT.read_text(encoding="utf-8-sig"))
+            except Exception:
+                raise _PoolFailure("无法核对当前已发布配置，停止应用候选") from None
+            _require_hash(SCRIPT, initial[SCRIPT])
         POOL_DIR.mkdir(parents=True, exist_ok=True)
         work = Path(tempfile.mkdtemp(prefix="apply-", dir=str(POOL_DIR)))
         candidate = work / "Script.js"
@@ -1771,7 +1807,13 @@ def apply_script(source, progress=None, expected_revision=None, expected_candida
             installed[target] = digest
         for path, expected in installed.items():
             _require_hash(path, expected)
-        _reload(RUNTIME)
+        reload_outcome = "unknown"
+        try:
+            _reload(RUNTIME)
+        except _CoreReloadFailure as exc:
+            reload_outcome = "unknown" if exc.may_have_applied else "not-applied"
+            raise
+        reload_outcome = "applied"
         groups = _readback(rows)
         _check_listener_ports(rows, active=True)
         for path, expected in installed.items():
@@ -1789,11 +1831,22 @@ def apply_script(source, progress=None, expected_revision=None, expected_candida
                     target.unlink()
             except Exception:
                 conflicts.append(target.name)
-        if RUNTIME in installed and not conflicts:
-            try:
-                _reload(RUNTIME)
-            except Exception:
-                conflicts.append("核心回载")
+        if RUNTIME in installed and not conflicts and reload_outcome != "not-requested":
+            if reload_outcome == "not-applied":
+                try:
+                    if previous_rows:
+                        _readback(previous_rows)
+                        _check_listener_ports(previous_rows, active=True)
+                except Exception as rollback_exc:
+                    conflicts.append("核心旧配置未能确认: " + _shown(rollback_exc))
+            else:
+                try:
+                    _reload(RUNTIME)
+                    if previous_rows:
+                        _readback(previous_rows)
+                        _check_listener_ports(previous_rows, active=True)
+                except Exception as rollback_exc:
+                    conflicts.append("核心回载未确认: " + _shown(rollback_exc))
         result = _error("应用候选失败: " + _shown(exc))
         if conflicts:
             keep_backups = True

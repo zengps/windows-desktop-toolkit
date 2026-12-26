@@ -343,6 +343,33 @@ class PoolFixture(unittest.TestCase):
         self.assertEqual(list(pm.POOL_DIR.glob("Script.*.js")), [])
         builder.emit.assert_called_once()
 
+    def test_rejected_reload_confirms_old_live_state_without_reloading_it_again(self):
+        before = (pm.SCRIPT.read_bytes(), pm.RUNTIME.read_bytes())
+        self.reload.side_effect = pm._CoreReloadFailure(
+            "独立核心拒绝配置重载 (HTTP 503)", may_have_applied=False)
+        result = pm.apply_script(self.source)
+        self.assertFalse(result["ok"])
+        self.assertIn("HTTP 503", "\n".join(result["errors"]))
+        self.assertNotIn("回滚未完成", "\n".join(result["errors"]))
+        self.assertEqual((pm.SCRIPT.read_bytes(), pm.RUNTIME.read_bytes()), before)
+        self.assertEqual(self.reload.call_count, 1)
+        self.assertEqual(list(pm.POOL_DIR.iterdir()), [])
+
+    def test_uncertain_reload_keeps_backups_when_old_core_cannot_be_confirmed(self):
+        before = (pm.SCRIPT.read_bytes(), pm.RUNTIME.read_bytes())
+        self.reload.side_effect = [
+            pm._CoreReloadFailure("独立核心重载结果未确认 (ConnectionError)", may_have_applied=True),
+            pm._CoreReloadFailure("独立核心未就绪，候选未送出 (RuntimeError)", may_have_applied=False),
+        ]
+        result = pm.apply_script(self.source)
+        errors = "\n".join(result["errors"])
+        self.assertFalse(result["ok"])
+        self.assertIn("核心回载未确认", errors)
+        self.assertIn("独立核心未就绪", errors)
+        self.assertEqual((pm.SCRIPT.read_bytes(), pm.RUNTIME.read_bytes()), before)
+        self.assertEqual(self.reload.call_count, 2)
+        self.assertTrue(list(pm.POOL_DIR.glob("apply-*/*.bak")))
+
     def test_readback_mismatch_reports_reason_and_rolls_back(self):
         before = (pm.SCRIPT.read_bytes(), pm.RUNTIME.read_bytes())
         with mock.patch.object(pm, "_pipe_request", return_value=(200, {"proxies": {

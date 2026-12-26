@@ -172,6 +172,14 @@ def controller_endpoint():
     return endpoint, secret
 
 
+class _ControllerHTTPError(RuntimeError):
+    """A local controller rejected a request; keep only its numeric status."""
+
+    def __init__(self, status):
+        self.status = int(status)
+        super().__init__("独立控制端 HTTP %d" % self.status)
+
+
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
@@ -206,11 +214,12 @@ def _controller_request(endpoint, secret, method, path, body, timeout):
         with _direct(_NoRedirect()).open(req, timeout=timeout) as response:
             status = response.status
             if not 200 <= status < 300:
-                raise RuntimeError("独立控制端 HTTP %d" % status)
+                raise _ControllerHTTPError(status)
             raw = _bounded_read(response)
     except urllib.error.HTTPError as exc:
+        status = exc.code
         exc.close()
-        raise RuntimeError("独立控制端 HTTP %d，请检查控制端口和 secret" % exc.code) from None
+        raise _ControllerHTTPError(status) from None
     except (OSError, http.client.HTTPException):
         raise ConnectionError("无法连接独立 mihomo 控制端") from None
     try:

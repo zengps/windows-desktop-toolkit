@@ -13,6 +13,8 @@ import socket
 import tempfile
 import threading
 import unittest
+import urllib.error
+from email.message import Message
 from unittest import mock
 
 import yaml
@@ -109,6 +111,23 @@ class PrivateHome(unittest.TestCase):
             LEGACY_VERGE=self.verge, LEGACY_RUNTIME=self.verge / "clash-verge.yaml",
             PROFILES=self.rt.PROFILES, RUNTIME=self.rt.RUNTIME, SCRIPT=self.rt.POOL_SCRIPT,
             CORE=self.rt.CORE, DRAFT=home / "draft.json", POOL_DIR=home / "work"))
+
+
+class ControllerResponses(PrivateHome):
+    def test_http_failure_preserves_only_status_without_echoing_body_or_secret(self):
+        secret = "fixture-private-controller-secret"
+        body = "fixture-private-controller-body"
+        error = urllib.error.HTTPError("http://127.0.0.1:19990/configs", 503,
+                                       "fixture failure", Message(), io.BytesIO(body.encode()))
+        opener = mock.Mock()
+        opener.open.side_effect = error
+        with mock.patch.object(self.rt, "_direct", return_value=opener):
+            with self.assertRaises(self.rt._ControllerHTTPError) as caught:
+                self.rt._controller_request("127.0.0.1:19990", secret, "PUT",
+                                            "/configs?force=true", {"path": "fixture"}, 1)
+        self.assertEqual(caught.exception.status, 503)
+        self.assertNotIn(secret, str(caught.exception))
+        self.assertNotIn(body, str(caught.exception))
 
 
 class PreviousBoot(PrivateHome):
