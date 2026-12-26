@@ -1,6 +1,16 @@
-# Windows 桌面工具集
+# Windows 桌面工具集（历史合并快照）
 
-八个桌面入口，共享构建组件。这里是可审阅、可构建的源码版，不是本机环境备份，也不附带已安装的服务或登录数据。
+> **维护说明：八个项目现在分别发布在独立仓库中。**本仓库保留旧合并快照作历史参考，不再作为八个项目的共同发布入口；新版本、问题反馈和单项目构建请转到对应仓库：
+> - [omp 监工与救援](https://github.com/zengps/omp-monitor)
+> - [Claude 监工与救援](https://github.com/zengps/claude-monitor)
+> - [omp 桥接](https://github.com/zengps/omp-bridge)
+> - [升级中心](https://github.com/zengps/upgrade-center)
+> - [平板 USB 联网](https://github.com/zengps/tablet-usb)
+> - [校园网重连](https://github.com/zengps/campus-network)
+> - [旧版出口台面](https://github.com/zengps/exitboard-legacy)
+> - [新版出口台面](https://github.com/zengps/exitboard-new)
+
+本仓库记录拆分前的可审阅源码，不是本机环境备份；运行配置、凭据、服务数据和会话日志不随旧版清单自动纳入新项目。
 
 | 入口 | 构建参数 | 从仓库根目录启动 |
 | --- | --- | --- |
